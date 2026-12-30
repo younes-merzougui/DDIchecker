@@ -1,6 +1,6 @@
 // ========================================================
-// DDI checker - SAFETY-PATCHED SCRIPT
-// EN / FR / AR + RTL/LTR + FastAPI Integration
+// DDI Checker - Production-Grade Client Script
+// EN / FR / AR + RTL/LTR + Safety Rules + FastAPI Client
 // ========================================================
 
 const API_CONFIG = {
@@ -32,7 +32,7 @@ const state = {
     internSignedIn: false,
     lastClashesResponse: null,
     lastResult: null,
-    // Fix #4: Remember medicine step if returning from "Check another medicine"
+    isSubmitting: false,
     returnToMedicineAfterEmergency: false,
     answers: {
         emergency: [],
@@ -56,10 +56,6 @@ const state = {
     }
 };
 
-// Safety #1: Parse list fields strictly:
-// - Blank or "I don't know" -> null (unknown)
-// - "none" / "لا يوجد" / "aucun" -> [] (user explicitly has none)
-// - Otherwise -> array of trimmed strings
 function parseListField(raw) {
     if (raw == null) return null;
     const text = String(raw).trim();
@@ -82,25 +78,22 @@ function parseScalarField(raw) {
     return text;
 }
 
-// Fix #8: Map pregnancy UI value to exact display & payload value
 function parsePregnancyPayload(val) {
     if (val === "yes") return true;
     if (val === "no") return false;
     if (val === "not_applicable") return "not_applicable";
-    return null; // "" or "unknown" -> null
+    return null;
 }
 
-// Safety #3: Merge herbs/vitamins into current_medicines
 function buildCurrentMedicinesPayload() {
     const meds = parseListField(state.answers.current_medicines);
     const herbs = parseListField(state.answers.herbsVitamins);
 
     if (meds === null && herbs === null) return null;
-    const combined = [
+    return [
         ...(Array.isArray(meds) ? meds : []),
         ...(Array.isArray(herbs) ? herbs : [])
     ];
-    return combined;
 }
 
 const emergencyOptions = [
@@ -200,7 +193,7 @@ const fieldLabels = {
 
 const uiText = {
     en: {
-        pageTitle: "DDI checker | Medication Safety Assistant",
+        pageTitle: "DDI Checker | Medication Safety Assistant",
         badgeDemo: "University Club Demo",
         tagline: "Your intelligent medication safety companion",
         disclaimer: "⚠️ University club demo only — not a medical diagnosis, prescription, or clinical safety guarantee.",
@@ -210,6 +203,7 @@ const uiText = {
         reviewBtn: "Review Answers",
         dontKnow: "I don't know",
         unknownValue: "I don't know",
+        loadingText: "Checking...",
         summaryTitle: "Review Your Answers",
         summarySub: "Please verify your information before looking up the ingredient.",
         editAnswers: "Edit Answers",
@@ -253,7 +247,7 @@ const uiText = {
         }
     },
     fr: {
-        pageTitle: "DDI checker | Assistant de sécurité médicamenteuse",
+        pageTitle: "DDI Checker | Assistant de sécurité médicamenteuse",
         badgeDemo: "Démo club universitaire",
         tagline: "Votre compagnon intelligent de sécurité médicamenteuse",
         disclaimer: "⚠️ Démo de club universitaire uniquement — ceci n'est ni un diagnostic, ni une ordonnance, ni une garantie de sécurité.",
@@ -263,6 +257,7 @@ const uiText = {
         reviewBtn: "Vérifier les réponses",
         dontKnow: "Je ne sais pas",
         unknownValue: "Je ne sais pas",
+        loadingText: "Vérification...",
         summaryTitle: "Vérifiez vos réponses",
         summarySub: "Veuillez vérifier vos informations avant de rechercher la substance active.",
         editAnswers: "Modifier",
@@ -306,7 +301,7 @@ const uiText = {
         }
     },
     ar: {
-        pageTitle: "DDI checker | مساعد سلامة الأدوية",
+        pageTitle: "DDI Checker | مساعد سلامة الأدوية",
         badgeDemo: "عرض تجريبي للنادي الجامعي",
         tagline: "رفيقك الذكي لسلامة الأدوية والتداخلات الدوائية",
         disclaimer: "⚠️ عرض تجريبي لنادٍ جامعي فقط — ليس تشخيصاً طبياً ولا وصفة علاجية ولا ضماناً للسلامة.",
@@ -316,6 +311,7 @@ const uiText = {
         reviewBtn: "مراجعة الإجابات",
         dontKnow: "لا أعرف",
         unknownValue: "لا أعرف",
+        loadingText: "جارٍ التحقق...",
         summaryTitle: "مراجعة إجاباتك",
         summarySub: "يرجى التأكد من بياناتك قبل البحث عن المادة الفعالة.",
         editAnswers: "تعديل الإجابات",
@@ -367,7 +363,6 @@ const els = {
     disclaimerText: document.getElementById("disclaimerText"),
     internBtnText: document.getElementById("internBtnText"),
     openInternModeBtn: document.getElementById("openInternModeBtn"),
-    progressStepper: document.getElementById("progressStepper"),
 
     wizardSection: document.getElementById("wizardSection"),
     stepContainer: document.getElementById("stepContainer"),
@@ -426,7 +421,6 @@ const els = {
     leafletBox: document.querySelector(".optional-box")
 };
 
-// Fix #11: Hide leaflet review until it really saves something on the backend
 function hideUnimplementedLeafletReview() {
     if (els.leafletBox) {
         els.leafletBox.hidden = true;
@@ -444,6 +438,20 @@ function escapeHtml(value) {
         .replace(/>/g, "&gt;")
         .replace(/"/g, "&quot;")
         .replace(/'/g, "&#039;");
+}
+
+function setSubmitting(active, buttonEl) {
+    state.isSubmitting = active;
+    if (buttonEl) {
+        buttonEl.disabled = active;
+        if (active) {
+            buttonEl.dataset.prevText = buttonEl.textContent;
+            buttonEl.textContent = t().loadingText;
+        } else if (buttonEl.dataset.prevText) {
+            buttonEl.textContent = buttonEl.dataset.prevText;
+            delete buttonEl.dataset.prevText;
+        }
+    }
 }
 
 function applyLanguage(lang) {
@@ -504,14 +512,19 @@ function applyLanguage(lang) {
     if (!els.summarySection.hidden) renderSummary();
     if (!els.ingredientConfirmSection.hidden && state.resolvedMedicine) renderIngredientConfirm(state.resolvedMedicine);
     if (!els.resultSection.hidden && state.lastResult) renderResult(state.lastResult);
+    if (!els.internSection.hidden && state.lastClashesResponse) renderClashesResult(state.lastClashesResponse);
 }
 
 function updateStepper() {
     document.querySelectorAll(".step-node").forEach((node) => {
         const idx = Number(node.dataset.step);
         node.classList.remove("active", "completed");
+        node.removeAttribute("aria-current");
         if (idx < state.step) node.classList.add("completed");
-        else if (idx === state.step) node.classList.add("active");
+        else if (idx === state.step) {
+            node.classList.add("active");
+            node.setAttribute("aria-current", "step");
+        }
     });
 }
 
@@ -581,8 +594,9 @@ function renderStep() {
     const nextLabel = isLastStep ? dict.reviewBtn : dict.next;
     els.nextBtn.innerHTML = `
         <span>${escapeHtml(nextLabel)}</span>
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" class="arrow-icon">
-            <line x1="5" y1="12" x2="19" y2="12"/><polyline points="12 5 19 12 12 19"/>
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" class="arrow-icon" aria-hidden="true">
+            <line x1="5" y1="12" x2="19" y2="12" />
+            <polyline points="12 5 19 12 12 19" />
         </svg>
     `;
 }
@@ -602,7 +616,6 @@ function collectCurrentStep() {
     return false;
 }
 
-// Fix #10: "I don't know" must NOT erase fields that are already filled in
 function fillUnknownInCurrentStep() {
     const stepCfg = stepsConfig[state.step];
     if (stepCfg.isEmergency) return;
@@ -641,13 +654,9 @@ function renderSummary() {
     Object.keys(fieldLabels).forEach((key) => {
         const label = fieldLabels[key][state.language] || key;
         const rawVal = state.answers[key];
-        let val;
-        if (key === "pregnant") {
-            // Fix #8: Summary reflects exact value sent (null if empty/unknown)
-            val = rawVal ? (optionLabels[rawVal]?.[state.language] || rawVal) : dict.unknownValue;
-        } else {
-            val = optionLabels[rawVal]?.[state.language] || rawVal || dict.unknownValue;
-        }
+        const val = key === "pregnant"
+            ? (rawVal ? (optionLabels[rawVal]?.[state.language] || rawVal) : dict.unknownValue)
+            : (optionLabels[rawVal]?.[state.language] || rawVal || dict.unknownValue);
         html += `
             <div class="summary-row">
                 <span class="summary-key">${escapeHtml(label)}</span>
@@ -670,25 +679,15 @@ async function apiPost(endpoint, payload) {
     return res.json();
 }
 
-// Fix #9: If no ingredient is found, clearly say "not recognised"
 function renderIngredientConfirm(data) {
     const dict = t();
     const ingredient = data?.active_ingredient ? String(data.active_ingredient).trim() : "";
     const isRecognised = ingredient.length > 0 && ingredient.toLowerCase() !== "unknown";
 
-    if (!isRecognised) {
-        els.ingredientDetails.innerHTML = `
-            <div><strong>${escapeHtml(dict.activeIngredient)}:</strong> ${escapeHtml(dict.notRecognised)}</div>
-            <div><strong>${escapeHtml(dict.source)}:</strong> ${escapeHtml(data?.source || "-")}</div>
-            <div><strong>${escapeHtml(dict.matchedFrom)}:</strong> ${escapeHtml(data?.matched_from || state.answers.medicine || "-")}</div>
-        `;
-        return;
-    }
-
     els.ingredientDetails.innerHTML = `
-        <div><strong>${escapeHtml(dict.activeIngredient)}:</strong> ${escapeHtml(ingredient)}</div>
-        <div><strong>${escapeHtml(dict.source)}:</strong> ${escapeHtml(data.source || "-")}</div>
-        <div><strong>${escapeHtml(dict.matchedFrom)}:</strong> ${escapeHtml(data.matched_from || state.answers.medicine || "-")}</div>
+        <div><strong>${escapeHtml(dict.activeIngredient)}:</strong> ${escapeHtml(isRecognised ? ingredient : dict.notRecognised)}</div>
+        <div><strong>${escapeHtml(dict.source)}:</strong> ${escapeHtml(data?.source || "-")}</div>
+        <div><strong>${escapeHtml(dict.matchedFrom)}:</strong> ${escapeHtml(data?.matched_from || state.answers.medicine || "-")}</div>
     `;
 }
 
@@ -741,7 +740,6 @@ function renderResult(result) {
     showSection("resultSection");
 }
 
-// Safety #2: Render clashes (a, b, level, why, source) + not_recognised + not_fully_checked + note
 function renderClashesResult(data) {
     const dict = t();
     const clashes = Array.isArray(data?.clashes) ? data.clashes : [];
@@ -761,7 +759,7 @@ function renderClashesResult(data) {
                 const source = escapeHtml(c.source ?? "");
                 return `
                     <div class="quote-item">
-                        <div><strong>${a} + ${b}</strong> ${level ? `— <span>[${level}]</span>` : ""}</div>
+                        <div><strong>${a} + ${b}</strong>${level ? ` — <span>[${level}]</span>` : ""}</div>
                         ${why ? `<div>${why}</div>` : ""}
                         ${source ? `<div><small>${escapeHtml(dict.source)}: ${source}</small></div>` : ""}
                     </div>
@@ -787,13 +785,11 @@ function renderClashesResult(data) {
     els.interactionResults.innerHTML = html;
 }
 
-// ========================================================
 // Event Listeners
-// ========================================================
-
 els.languageSelect?.addEventListener("change", (e) => applyLanguage(e.target.value));
 
 els.prevBtn?.addEventListener("click", () => {
+    if (state.isSubmitting) return;
     collectCurrentStep();
     if (state.step > 0) {
         state.step -= 1;
@@ -801,9 +797,13 @@ els.prevBtn?.addEventListener("click", () => {
     }
 });
 
-els.dontKnowBtn?.addEventListener("click", () => fillUnknownInCurrentStep());
+els.dontKnowBtn?.addEventListener("click", () => {
+    if (state.isSubmitting) return;
+    fillUnknownInCurrentStep();
+});
 
 els.nextBtn?.addEventListener("click", () => {
+    if (state.isSubmitting) return;
     const hasEmergency = collectCurrentStep();
     if (hasEmergency) {
         state.returnToMedicineAfterEmergency = false;
@@ -811,7 +811,6 @@ els.nextBtn?.addEventListener("click", () => {
         return;
     }
 
-    // Safety #4: If user came from "Check another medicine", jump to Step 5 after clearing emergency check
     if (state.step === 0 && state.returnToMedicineAfterEmergency) {
         state.returnToMedicineAfterEmergency = false;
         state.step = stepsConfig.length - 1;
@@ -828,7 +827,6 @@ els.nextBtn?.addEventListener("click", () => {
     }
 });
 
-// Safety #4: Ask the emergency question again after "Edit answers"
 els.editAnswersBtn?.addEventListener("click", () => {
     state.returnToMedicineAfterEmergency = false;
     state.step = 0;
@@ -837,21 +835,23 @@ els.editAnswersBtn?.addEventListener("click", () => {
 });
 
 els.confirmMedicineBtn?.addEventListener("click", async () => {
+    if (state.isSubmitting) return;
     const medName = state.answers.medicine || "";
+    setSubmitting(true, els.confirmMedicineBtn);
     try {
-        const data = await apiPost(API_CONFIG.endpoints.findMedicine, {
+        state.resolvedMedicine = await apiPost(API_CONFIG.endpoints.findMedicine, {
             medicine: medName,
             language: state.language
         });
-        state.resolvedMedicine = data;
     } catch {
-        // Fix #9: Do not fabricate an active ingredient if lookup fails
         state.resolvedMedicine = {
             medicine: medName,
             active_ingredient: null,
             source: "lookup-failed",
             matched_from: medName
         };
+    } finally {
+        setSubmitting(false, els.confirmMedicineBtn);
     }
     renderIngredientConfirm(state.resolvedMedicine);
     showSection("ingredientConfirmSection");
@@ -863,7 +863,9 @@ els.backToSummaryBtn?.addEventListener("click", () => {
 });
 
 els.runWarningsBtn?.addEventListener("click", async () => {
+    if (state.isSubmitting) return;
     const payload = buildCheckPayload();
+    setSubmitting(true, els.runWarningsBtn);
     try {
         const data = await apiPost(API_CONFIG.endpoints.check, payload);
         renderResult(data);
@@ -873,6 +875,8 @@ els.runWarningsBtn?.addEventListener("click", async () => {
             reasons: ["Could not reach the backend API. Please verify the server is running."],
             explanation: "Safety check could not be completed against the backend engine."
         });
+    } finally {
+        setSubmitting(false, els.runWarningsBtn);
     }
 });
 
@@ -884,7 +888,6 @@ els.emergencyRestartBtn?.addEventListener("click", () => {
     renderStep();
 });
 
-// Safety #4: Ask the emergency question again on "Check another medicine"
 els.anotherMedicineBtn?.addEventListener("click", () => {
     state.answers.medicine = "";
     state.answers.dose = "";
@@ -937,6 +940,7 @@ els.internLoginForm?.addEventListener("submit", (e) => {
 });
 
 els.checkInteractionsBtn?.addEventListener("click", async () => {
+    if (state.isSubmitting) return;
     const dict = t();
     const meds = (els.interactionMeds?.value || "")
         .split(",")
@@ -948,12 +952,12 @@ els.checkInteractionsBtn?.addEventListener("click", async () => {
         return;
     }
 
+    setSubmitting(true, els.checkInteractionsBtn);
     try {
-        const data = await apiPost(API_CONFIG.endpoints.interactions, {
+        state.lastClashesResponse = await apiPost(API_CONFIG.endpoints.interactions, {
             medicines: meds,
             language: state.language
         });
-        state.lastClashesResponse = data;
     } catch {
         state.lastClashesResponse = {
             clashes: [],
@@ -961,6 +965,8 @@ els.checkInteractionsBtn?.addEventListener("click", async () => {
             not_fully_checked: true,
             note: "Could not reach backend /interactions endpoint."
         };
+    } finally {
+        setSubmitting(false, els.checkInteractionsBtn);
     }
 
     renderClashesResult(state.lastClashesResponse);
