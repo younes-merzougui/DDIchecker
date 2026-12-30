@@ -5,125 +5,224 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>DDI checker | Medication Safety Assistant</title>
+    <!-- Modern Fonts: Plus Jakarta Sans (EN) & Cairo (AR) -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="style.css">
 </head>
 
 <body>
-    <header>
-        <div class="top-bar">
-            <div class="language-selector">
-                <label for="languageSelect">Information language:</label>
-                <select id="languageSelect" aria-label="Information language">
-                    <option value="en" selected>English</option>
-                    <option value="fr">Français</option>
-                    <option value="ar">العربية</option>
-                </select>
+    <!-- App Bar / Header -->
+    <header class="app-header">
+        <div class="header-container">
+            <div class="brand">
+                <div class="logo-icon">
+                    <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="m10.5 20.5 10-10a4.95 4.95 0 1 0-7-7l-10 10a4.95 4.95 0 1 0 7 7Z"/><path d="m8.5 8.5 7 7"/></svg>
+                </div>
+                <div>
+                    <h1 id="appTitle">DDI checker</h1>
+                    <span id="appTagline" class="tagline">Medication Safety Assistant</span>
+                </div>
             </div>
-            <button type="button" id="openInternModeBtn">Intern Login</button>
+            <div class="header-actions">
+                <div class="language-picker">
+                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M12 2a14.5 14.5 0 0 0 0 20 14.5 14.5 0 0 0 0-20"/><path d="M2 12h20"/></svg>
+                    <select id="languageSelect" aria-label="Language selection">
+                        <option value="en" selected>English</option>
+                        <option value="fr">Français</option>
+                        <option value="ar">العربية</option>
+                    </select>
+                </div>
+                <button type="button" id="openInternModeBtn" class="btn-intern">
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
+                    <span id="internBtnText">Intern Login</span>
+                </button>
+            </div>
         </div>
-
-        <h1 id="appTitle">DDI checker</h1>
-        <p id="appTagline" class="tagline">Your medication safety companion</p>
-        <p id="disclaimerText" class="disclaimer">
-            University club demo only — not a medical diagnosis, prescription, or safety guarantee.
-        </p>
+        <div class="disclaimer-banner">
+            <p id="disclaimerText">University club demo only — not a medical diagnosis, prescription, or safety guarantee.</p>
+        </div>
     </header>
 
-    <main>
-        <!-- Step-by-step wizard -->
-        <section id="wizardSection" aria-live="polite">
-            <div class="progress">
-                <span id="stepIndicator">Step 1 of 5</span>
+    <main class="main-container">
+        <!-- Main Patient Safety Wizard -->
+        <section id="wizardSection" class="card wizard-card">
+            <div class="stepper-progress">
+                <div class="step-nodes">
+                    <div class="step-node active" data-step="0"><div class="node-num">1</div><span class="node-label">Emergency</span></div>
+                    <div class="step-node" data-step="1"><div class="node-num">2</div><span class="node-label">About You</span></div>
+                    <div class="step-node" data-step="2"><div class="node-num">3</div><span class="node-label">Background</span></div>
+                    <div class="step-node" data-step="3"><div class="node-num">4</div><span class="node-label">Symptoms</span></div>
+                    <div class="step-node" data-step="4"><div class="node-num">5</div><span class="node-label">Medicine</span></div>
+                </div>
+                <div class="progress-track">
+                    <div class="progress-bar" id="progressBar"></div>
+                </div>
             </div>
 
             <div id="stepContainer"></div>
 
             <div class="wizard-actions">
-                <button type="button" id="prevBtn" disabled>Back</button>
-                <button type="button" id="dontKnowBtn" hidden>I don't know</button>
-                <button type="button" id="nextBtn">Next</button>
+                <button type="button" id="prevBtn" class="btn btn-secondary" disabled>Back</button>
+                <button type="button" id="dontKnowBtn" class="btn btn-amber" hidden>I don't know</button>
+                <button type="button" id="nextBtn" class="btn btn-primary">Next</button>
             </div>
         </section>
 
-        <!-- Summary before sending -->
-        <section id="summarySection" hidden>
-            <h2 id="summaryTitle">Review Your Answers</h2>
-            <div id="summaryList"></div>
+        <!-- Summary before checking -->
+        <section id="summarySection" class="card" hidden>
+            <div class="section-header">
+                <h2 id="summaryTitle">Review Your Answers</h2>
+                <p class="section-subtitle">Please check the details before analyzing medication safety.</p>
+            </div>
+            <div id="summaryList" class="summary-grid"></div>
             <div class="wizard-actions">
-                <button type="button" id="editAnswersBtn">Edit Answers</button>
-                <button type="button" id="confirmMedicineBtn">Find Ingredient</button>
+                <button type="button" id="editAnswersBtn" class="btn btn-secondary">Edit Answers</button>
+                <button type="button" id="confirmMedicineBtn" class="btn btn-primary">Find Ingredient</button>
             </div>
         </section>
 
         <!-- Active ingredient confirmation (find_medicine) -->
-        <section id="ingredientConfirmSection" hidden>
-            <h2 id="ingredientTitle">Confirm Medicine Ingredient</h2>
-            <p id="ingredientDetails"></p>
+        <section id="ingredientConfirmSection" class="card" hidden>
+            <div class="section-header">
+                <h2 id="ingredientTitle">Confirm Medicine Ingredient</h2>
+                <p class="section-subtitle">The system mapped the product name to its verified active pharmaceutical ingredient.</p>
+            </div>
+            <div class="ingredient-box">
+                <div class="ingredient-badge">
+                    <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m10.5 20.5 10-10a4.95 4.95 0 1 0-7-7l-10 10a4.95 4.95 0 1 0 7 7Z"/><path d="m8.5 8.5 7 7"/></svg>
+                </div>
+                <p id="ingredientDetails"></p>
+            </div>
             <div class="wizard-actions">
-                <button type="button" id="backToSummaryBtn">Back</button>
-                <button type="button" id="runWarningsBtn">Check Warnings</button>
+                <button type="button" id="backToSummaryBtn" class="btn btn-secondary">Back</button>
+                <button type="button" id="runWarningsBtn" class="btn btn-primary">Check Warnings</button>
             </div>
         </section>
 
-        <!-- Emergency stop screen (AI is never called) -->
-        <section id="emergencySection" class="alert-emergency" hidden>
+        <!-- Emergency stop screen (No AI called) -->
+        <section id="emergencySection" class="card alert-emergency" hidden>
+            <div class="emergency-icon-wrap">
+                <svg width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3Z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
+            </div>
             <h2 id="emergencyTitle">Get Emergency Help Now</h2>
-            <p id="emergencyBody">Please call emergency services or go to the nearest emergency room immediately.</p>
-            <button type="button" id="emergencyRestartBtn">Start Over</button>
+            <p id="emergencyBody">Critical warning signs detected. Please call emergency services or go to the nearest emergency room immediately.</p>
+            <button type="button" id="emergencyRestartBtn" class="btn btn-danger">Start Over</button>
         </section>
 
-        <!-- Final Result Card (Red / Orange / White only) -->
+        <!-- Result Screen: Red / Orange / White Only -->
         <section id="resultSection" hidden>
             <div id="resultCard" class="result-card">
-                <h2 id="resultTitle"></h2>
-                <p id="resultAction" class="result-action"></p>
-                <ul id="resultReasons"></ul>
-                <p id="resultExplanation"></p>
-                <p id="whiteDisclaimer" class="white-note" hidden>
-                    This does not promise the medicine is safe.
-                </p>
+                <div class="result-header">
+                    <div class="result-icon-badge" id="resultBadge"></div>
+                    <div>
+                        <h2 id="resultTitle"></h2>
+                        <div id="resultAction" class="result-action"></div>
+                    </div>
+                </div>
+                <div class="result-body">
+                    <ul id="resultReasons" class="reasons-list"></ul>
+                    <p id="resultExplanation" class="explanation-text"></p>
+                    <div id="whiteDisclaimer" class="white-note" hidden>
+                        This does not promise the medicine is safe.
+                    </div>
+                </div>
             </div>
             <div class="wizard-actions">
-                <button type="button" id="anotherMedicineBtn">Check Another Medicine</button>
-                <button type="button" id="restartBtn">Reset All</button>
+                <button type="button" id="anotherMedicineBtn" class="btn btn-secondary">Check Another Medicine</button>
+                <button type="button" id="restartBtn" class="btn btn-outline">Reset All</button>
             </div>
         </section>
 
-        <!-- Medical Intern & Specialist Portal (behind login) -->
-        <section id="internSection" hidden>
-            <h2 id="internTitle">Medical Intern &amp; Specialist Portal</h2>
-            <form id="internLoginForm">
-                <label for="internCode" id="internCodeLabel">Access Code</label>
-                <input type="password" id="internCode" required autocomplete="off">
-                <button type="submit" id="internLoginBtn">Sign In</button>
-                <p id="internLoginMessage"></p>
+        <!-- Intern & Specialist Portal -->
+        <section id="internSection" class="card intern-portal-card" hidden>
+            <div class="portal-header">
+                <div class="portal-badge">INTERN &amp; SPECIALIST WORKSPACE</div>
+                <h2 id="internTitle">Medical Intern &amp; Specialist Portal</h2>
+            </div>
+
+            <!-- Login form -->
+            <form id="internLoginForm" class="login-form">
+                <div class="form-group">
+                    <label for="internCode" id="internCodeLabel">Access Code</label>
+                    <input type="password" id="internCode" required autocomplete="off" placeholder="Enter authorization code...">
+                </div>
+                <button type="submit" id="internLoginBtn" class="btn btn-primary">Sign In</button>
+                <p id="internLoginMessage" class="status-msg"></p>
             </form>
 
+            <!-- Workspace -->
             <div id="internWorkspace" hidden>
-                <!-- Interaction checker -->
-                <div class="intern-box">
-                    <h3 id="interactionHeading">Interaction Checker (2+ Medicines)</h3>
-                    <label for="interactionMeds" id="interactionLabel">Medicines (comma separated)</label>
-                    <input type="text" id="interactionMeds" placeholder="warfarin, ibuprofen, aspirin">
-                    <button type="button" id="checkInteractionsBtn">Check Interactions</button>
-                    <div id="interactionResults"></div>
-                </div>
+                <div class="intern-grid">
+                    <!-- Module 1: Interaction Checker -->
+                    <div class="intern-box">
+                        <div class="module-title">
+                            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg>
+                            <h3 id="interactionHeading">Interaction Checker (2+ Medicines)</h3>
+                        </div>
+                        <div class="form-group">
+                            <label for="interactionMeds" id="interactionLabel">Medicines (comma separated)</label>
+                            <input type="text" id="interactionMeds" placeholder="e.g., warfarin, ibuprofen, aspirin">
+                        </div>
+                        <button type="button" id="checkInteractionsBtn" class="btn btn-primary">Check Interactions</button>
+                        <div id="interactionResults" class="results-box"></div>
+                    </div>
 
-                <!-- New medicine leaflet review -->
-                <div class="intern-box">
-                    <h3 id="leafletHeading">New Medicine Leaflet Review</h3>
-                    <label for="leafletFile" id="leafletFileLabel">Upload official leaflet (PDF/TXT)</label>
-                    <input type="file" id="leafletFile" accept=".pdf,.txt,.md">
-                    <label for="leafletNotes" id="leafletNotesLabel">Optional notes / medicine name</label>
-                    <input type="text" id="leafletNotes" placeholder="Foreign medicine name">
-                    <button type="button" id="extractLeafletBtn">Extract Warnings &amp; Verify Quotes</button>
-                    <div id="leafletResults"></div>
-                    <label class="checkbox-label" id="approveLabelWrap">
-                        <input type="checkbox" id="doctorApproveCheckbox">
-                        <span id="doctorApproveText">Pharmacist or doctor approves this draft</span>
-                    </label>
-                    <button type="button" id="saveApprovedLeafletBtn" disabled>Save Approved Draft</button>
-                    <p id="leafletStatus"></p>
+                    <!-- Module 2: Leaflet Review (Optional) -->
+                    <div class="intern-box">
+                        <div class="module-title">
+                            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14.5 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7.5L14.5 2z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/><polyline points="10 9 9 9 8 9"/></svg>
+                            <div class="title-with-badge">
+                                <h3 id="leafletHeading">New Medicine Leaflet Review</h3>
+                                <span class="badge-optional" id="badgeOptional">Optional</span>
+                            </div>
+                        </div>
+
+                        <!-- Camera and File upload buttons -->
+                        <div class="upload-methods">
+                            <!-- Camera input -->
+                            <div class="camera-upload-btn-wrap">
+                                <button type="button" id="cameraTriggerBtn" class="btn btn-outline btn-upload">
+                                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></svg>
+                                    <span id="takePhotoText">Take Photo / Scan Camera</span>
+                                </button>
+                                <input type="file" id="leafletCameraFile" accept="image/*" capture="environment" class="hidden-input">
+                            </div>
+
+                            <!-- Document file input -->
+                            <div class="file-upload-btn-wrap">
+                                <button type="button" id="fileTriggerBtn" class="btn btn-outline btn-upload">
+                                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
+                                    <span id="uploadDocText">Upload Document (PDF/TXT/IMG)</span>
+                                </button>
+                                <input type="file" id="leafletFile" accept=".pdf,.txt,.md,image/*" class="hidden-input">
+                            </div>
+                        </div>
+
+                        <!-- Selected asset info preview -->
+                        <div id="filePreviewInfo" class="file-preview-info" hidden>
+                            <span id="fileNameDisplay"></span>
+                            <button type="button" id="clearFileBtn">&times;</button>
+                        </div>
+
+                        <div class="form-group mt-12">
+                            <label for="leafletNotes" id="leafletNotesLabel">Optional Notes / Medicine Name</label>
+                            <input type="text" id="leafletNotes" placeholder="e.g., Foreign brand name">
+                        </div>
+
+                        <button type="button" id="extractLeafletBtn" class="btn btn-primary">Extract Warnings &amp; Verify Quotes</button>
+                        <div id="leafletResults" class="results-box"></div>
+
+                        <div class="approval-wrap">
+                            <label class="checkbox-label" id="approveLabelWrap">
+                                <input type="checkbox" id="doctorApproveCheckbox">
+                                <span id="doctorApproveText">Pharmacist or doctor approves this draft</span>
+                            </label>
+                            <button type="button" id="saveApprovedLeafletBtn" class="btn btn-secondary" disabled>Save Approved Draft</button>
+                        </div>
+                        <p id="leafletStatus" class="status-msg"></p>
+                    </div>
                 </div>
             </div>
         </section>
