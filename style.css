@@ -1,0 +1,358 @@
+/* =========================
+   DDI checker - MAIN DESIGN
+========================= */
+
+*,
+*::before,
+*::after {
+    margin: 0;
+    padding: 0;
+    box-sizing: border-box;
+}
+
+:root {
+    --primary: #147D78;
+    --primary-dark: #0E625E;
+    --bg: #F7FAFC;
+    --surface: #FFFFFF;
+    --text: #263746;
+    --muted: #526473;
+    --border: #DCE6E9;
+
+    /* Result colours only: Red, Orange, White (no green) */
+    --red-bg: #FEF2F2;
+    --red-border: #DC2626;
+    --red-text: #7F1D1D;
+
+    --orange-bg: #FFF7ED;
+    --orange-border: #EA580C;
+    --orange-text: #7C2D12;
+
+    --white-bg: #FFFFFF;
+    --white-border: #94A3B8;
+    --white-text: #1E293B;
+}
+
+body {
+    font-family: Arial, sans-serif;
+    background-color: var(--bg);
+    color: var(--text);
+    min-height: 100vh;
+    font-size: 18px;
+    line-height: 1.6;
+}
+
+[dir="rtl"] body,
+[dir="rtl"] main {
+    text-align: right;
+}
+
+/* HEADER */
+
+header {
+    background-color: var(--surface);
+    padding: 22px 8%;
+    border-bottom: 1px solid #E5ECEF;
+}
+
+.top-bar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 14px;
+    margin-bottom: 12px;
+}
+
+header h1 {
+    color: var(--primary);
+    font-size: 30px;
+    font-weight: 700;
+}
+
+.tagline {
+    color: var(--muted);
+    font-size: 16px;
+    margin-top: 4px;
+}
+
+.disclaimer {
+    margin-top: 8px;
+    color: var(--muted);
+    font-size: 14px;
+}
+
+.language-selector {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+}
+
+.language-selector label {
+    font-size: 15px;
+    font-weight: 600;
+    color: var(--text);
+    margin: 0;
+}
+
+.language-selector select {
+    padding: 10px 14px;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    background: var(--surface);
+    color: var(--text);
+    cursor: pointer;
+    font-size: 15px;
+}
+
+/* MAIN CONTENT */
+
+main {
+    width: 84%;
+    max-width: 960px;
+    margin: 40px auto;
+}
+
+section {
+    background-color: var(--surface);
+    padding: 32px;
+    border-radius: 18px;
+    border: 1px solid #E8EFF1;
+    box-shadow: 0 5px 20px rgba(30, 70, 80, 0.05);
+    margin-bottom: 24px;
+}
+
+/* WIZARD & FORMS */
+
+.progress {
+    font-size: 16px;
+    font-weight: 700;
+    color: var(--primary);
+    margin-bottom: 16px;
+}
+
+#stepContainer h2,
+section h2 {
+    color: var(--text);
+    font-size: 24px;
+    margin-bottom: 16px;
+}
+
+label {
+    display: block;
+    margin: 16px 0 8px;
+    font-size: 17px;
+    font-weight: 600;
+}
+
+.checkbox-label {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 14px 16px;
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    margin: 10px 0;
+    cursor: pointer;
+    font-size: 18px;
+}
+
+.checkbox-label input[type="checkbox"] {
+    width: 22px;
+    height: 22px;
+    flex-shrink: 0;
+}
+
+input[type="text"],
+input[type="number"],
+input[type="password"],
+input[type="file"],
+textarea,
+select {
+    width: 100%;
+    padding: 14px 16px;
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    font-size: 18px;
+    font-family: inherit;
+    background: var(--surface);
+    color: var(--text);
+}
+
+input:focus-visible,
+textarea:focus-visible,
+select:focus-visible,
+button:focus-visible {
+    outline: 3px solid #0F766E;
+    outline-offset: 2px;
+}
+
+/* BUTTONS */
+
+button {
+    min-height: 48px;
+    padding: 12px 22px;
+    border-radius: 10px;
+    border: 1px solid transparent;
+    font-size: 17px;
+    font-weight: 600;
+    cursor: pointer;
+    background-color: var(--primary);
+    color: #FFFFFF;
+    transition: background-color 0.2s ease;
+}
+
+button:hover:not(:disabled) {
+    background-color: var(--primary-dark);
+}
+
+button:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+}
+
+.wizard-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 12px;
+    margin-top: 24px;
+}
+
+#prevBtn,
+#editAnswersBtn,
+#backToSummaryBtn,
+#anotherMedicineBtn,
+#openInternModeBtn {
+    background-color: var(--surface);
+    color: var(--text);
+    border-color: var(--border);
+}
+
+#dontKnowBtn {
+    background-color: #FEF3C7;
+    color: #78350F;
+    border-color: #F59E0B;
+}
+
+/* SUMMARY */
+
+.summary-row {
+    padding: 10px 0;
+    border-bottom: 1px solid #EDF2F5;
+    font-size: 17px;
+}
+
+/* EMERGENCY & RESULT CARDS */
+
+.alert-emergency {
+    background-color: var(--red-bg);
+    border: 3px solid var(--red-border);
+    color: var(--red-text);
+}
+
+.alert-emergency button {
+    margin-top: 18px;
+    background-color: var(--red-border);
+}
+
+.result-card {
+    padding: 24px;
+    border-radius: 14px;
+    border-width: 3px;
+    border-style: solid;
+    margin-bottom: 20px;
+}
+
+.result-card.level-red {
+    background-color: var(--red-bg);
+    border-color: var(--red-border);
+    color: var(--red-text);
+}
+
+.result-card.level-orange {
+    background-color: var(--orange-bg);
+    border-color: var(--orange-border);
+    color: var(--orange-text);
+}
+
+.result-card.level-white {
+    background-color: var(--white-bg);
+    border-color: var(--white-border);
+    color: var(--white-text);
+}
+
+.result-action {
+    font-size: 20px;
+    font-weight: 700;
+    margin: 12px 0;
+}
+
+.result-card ul {
+    margin: 14px 0;
+    padding-inline-start: 22px;
+}
+
+.white-note {
+    margin-top: 14px;
+    font-size: 16px;
+    font-weight: 700;
+}
+
+/* INTERN PORTAL */
+
+#internWorkspace {
+    margin-top: 24px;
+    padding-top: 20px;
+    border-top: 1px solid var(--border);
+}
+
+.intern-box {
+    margin-top: 22px;
+    padding: 20px;
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    background: #FAFDFE;
+}
+
+.intern-box h3 {
+    margin-bottom: 10px;
+    color: var(--primary);
+}
+
+.intern-box button {
+    margin-top: 14px;
+}
+
+#interactionResults,
+#leafletResults {
+    margin-top: 14px;
+}
+
+.quote-item {
+    padding: 10px 12px;
+    border-inline-start: 3px solid var(--primary);
+    background: var(--surface);
+    margin: 8px 0;
+    font-size: 16px;
+}
+
+/* RESPONSIVE */
+
+@media (max-width: 600px) {
+    header {
+        padding: 18px 20px;
+    }
+
+    main {
+        width: 94%;
+        margin: 24px auto;
+    }
+
+    section {
+        padding: 22px;
+    }
+
+    header h1 {
+        font-size: 24px;
+    }
+}

@@ -1,0 +1,135 @@
+<!DOCTYPE html>
+<html lang="en" dir="ltr">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>DDI checker | Medication Safety Assistant</title>
+    <link rel="stylesheet" href="style.css">
+</head>
+
+<body>
+    <header>
+        <div class="top-bar">
+            <div class="language-selector">
+                <label for="languageSelect">Information language:</label>
+                <select id="languageSelect" aria-label="Information language">
+                    <option value="en" selected>English</option>
+                    <option value="fr">Français</option>
+                    <option value="ar">العربية</option>
+                </select>
+            </div>
+            <button type="button" id="openInternModeBtn">Intern Login</button>
+        </div>
+
+        <h1 id="appTitle">DDI checker</h1>
+        <p id="appTagline" class="tagline">Your medication safety companion</p>
+        <p id="disclaimerText" class="disclaimer">
+            University club demo only — not a medical diagnosis, prescription, or safety guarantee.
+        </p>
+    </header>
+
+    <main>
+        <!-- Step-by-step wizard -->
+        <section id="wizardSection" aria-live="polite">
+            <div class="progress">
+                <span id="stepIndicator">Step 1 of 5</span>
+            </div>
+
+            <div id="stepContainer"></div>
+
+            <div class="wizard-actions">
+                <button type="button" id="prevBtn" disabled>Back</button>
+                <button type="button" id="dontKnowBtn" hidden>I don't know</button>
+                <button type="button" id="nextBtn">Next</button>
+            </div>
+        </section>
+
+        <!-- Summary before sending -->
+        <section id="summarySection" hidden>
+            <h2 id="summaryTitle">Review Your Answers</h2>
+            <div id="summaryList"></div>
+            <div class="wizard-actions">
+                <button type="button" id="editAnswersBtn">Edit Answers</button>
+                <button type="button" id="confirmMedicineBtn">Find Ingredient</button>
+            </div>
+        </section>
+
+        <!-- Active ingredient confirmation (find_medicine) -->
+        <section id="ingredientConfirmSection" hidden>
+            <h2 id="ingredientTitle">Confirm Medicine Ingredient</h2>
+            <p id="ingredientDetails"></p>
+            <div class="wizard-actions">
+                <button type="button" id="backToSummaryBtn">Back</button>
+                <button type="button" id="runWarningsBtn">Check Warnings</button>
+            </div>
+        </section>
+
+        <!-- Emergency stop screen (AI is never called) -->
+        <section id="emergencySection" class="alert-emergency" hidden>
+            <h2 id="emergencyTitle">Get Emergency Help Now</h2>
+            <p id="emergencyBody">Please call emergency services or go to the nearest emergency room immediately.</p>
+            <button type="button" id="emergencyRestartBtn">Start Over</button>
+        </section>
+
+        <!-- Final Result Card (Red / Orange / White only) -->
+        <section id="resultSection" hidden>
+            <div id="resultCard" class="result-card">
+                <h2 id="resultTitle"></h2>
+                <p id="resultAction" class="result-action"></p>
+                <ul id="resultReasons"></ul>
+                <p id="resultExplanation"></p>
+                <p id="whiteDisclaimer" class="white-note" hidden>
+                    This does not promise the medicine is safe.
+                </p>
+            </div>
+            <div class="wizard-actions">
+                <button type="button" id="anotherMedicineBtn">Check Another Medicine</button>
+                <button type="button" id="restartBtn">Reset All</button>
+            </div>
+        </section>
+
+        <!-- Medical Intern & Specialist Portal (behind login) -->
+        <section id="internSection" hidden>
+            <h2 id="internTitle">Medical Intern &amp; Specialist Portal</h2>
+            <form id="internLoginForm">
+                <label for="internCode" id="internCodeLabel">Access Code</label>
+                <input type="password" id="internCode" required autocomplete="off">
+                <button type="submit" id="internLoginBtn">Sign In</button>
+                <p id="internLoginMessage"></p>
+            </form>
+
+            <div id="internWorkspace" hidden>
+                <!-- Interaction checker -->
+                <div class="intern-box">
+                    <h3 id="interactionHeading">Interaction Checker (2+ Medicines)</h3>
+                    <label for="interactionMeds" id="interactionLabel">Medicines (comma separated)</label>
+                    <input type="text" id="interactionMeds" placeholder="warfarin, ibuprofen, aspirin">
+                    <button type="button" id="checkInteractionsBtn">Check Interactions</button>
+                    <div id="interactionResults"></div>
+                </div>
+
+                <!-- New medicine leaflet review -->
+                <div class="intern-box">
+                    <h3 id="leafletHeading">New Medicine Leaflet Review</h3>
+                    <label for="leafletFile" id="leafletFileLabel">Upload official leaflet (PDF/TXT)</label>
+                    <input type="file" id="leafletFile" accept=".pdf,.txt,.md">
+                    <label for="leafletNotes" id="leafletNotesLabel">Optional notes / medicine name</label>
+                    <input type="text" id="leafletNotes" placeholder="Foreign medicine name">
+                    <button type="button" id="extractLeafletBtn">Extract Warnings &amp; Verify Quotes</button>
+                    <div id="leafletResults"></div>
+                    <label class="checkbox-label" id="approveLabelWrap">
+                        <input type="checkbox" id="doctorApproveCheckbox">
+                        <span id="doctorApproveText">Pharmacist or doctor approves this draft</span>
+                    </label>
+                    <button type="button" id="saveApprovedLeafletBtn" disabled>Save Approved Draft</button>
+                    <p id="leafletStatus"></p>
+                </div>
+            </div>
+        </section>
+    </main>
+
+    <script src="script.js"></script>
+</body>
+
+</html>
