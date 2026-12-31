@@ -140,6 +140,7 @@ const uiText = {
         footerText: "© 2026 DDI checker | Medication Safety Assistant",
         back: "Back",
         next: "Next",
+        noneOfTheseContinue: "None of these — Continue",
         reviewAnswers: "Review Answers",
         dontKnow: "I don't know",
         emergencyTitle: "1. Emergency Check",
@@ -215,6 +216,7 @@ const uiText = {
         compareFailed: "Could not complete multi-drug comparison. Verify backend connectivity and X-Pro-Key.",
         limitedRestrictionBanner: "Limited Restriction Data: Some medicines are not in medicines.json. Deterministic rule coverage is limited for those items; DDInter pair findings are shown below.",
         noClashes: "No pairwise clashes returned.",
+        summarySectionTitle: "Clinical Summary",
         counselingTitle: "Patient Counseling — Food & Drink",
         sourcesTitle: "Official Sources (NHS / EMC)",
         backendCheckFailedTitle: "ORANGE — Safety Check Could Not Be Completed",
@@ -253,6 +255,7 @@ const uiText = {
         footerText: "© 2026 DDI checker | Assistant de sécurité médicamenteuse",
         back: "Retour",
         next: "Suivant",
+        noneOfTheseContinue: "Aucun de ces signes — Continuer",
         reviewAnswers: "Vérifier les réponses",
         dontKnow: "Je ne sais pas",
         emergencyTitle: "1. Contrôle d'urgence",
@@ -328,6 +331,7 @@ const uiText = {
         compareFailed: "Impossible de terminer la comparaison. Vérifiez le serveur et X-Pro-Key.",
         limitedRestrictionBanner: "Données de restriction limitées : certains médicaments ne figurent pas dans medicines.json. Les résultats DDInter sont affichés ci-dessous.",
         noClashes: "Aucune interaction par paire signalée.",
+        summarySectionTitle: "Synthèse clinique",
         counselingTitle: "Conseil patient — Aliments et boissons",
         sourcesTitle: "Sources officielles (NHS / EMC)",
         backendCheckFailedTitle: "ORANGE — Vérification de sécurité incomplète",
@@ -366,6 +370,7 @@ const uiText = {
         footerText: "© 2026 DDI checker | مساعد سلامة الأدوية",
         back: "السابق",
         next: "التالي",
+        noneOfTheseContinue: "لا شيء من هذه — متابعة",
         reviewAnswers: "مراجعة الإجابات",
         dontKnow: "لا أعرف",
         emergencyTitle: "1. فحص الطوارئ",
@@ -441,6 +446,7 @@ const uiText = {
         compareFailed: "تعذر إتمام المقارنة. تحقق من الخادم ومفتاح X-Pro-Key.",
         limitedRestrictionBanner: "بيانات قيود محدودة: بعض الأدوية غير موجودة في medicines.json. تُعرض نتائج DDInter أدناه.",
         noClashes: "لا توجد تداخلات مسجلة بين الأزواج.",
+        summarySectionTitle: "الملخص السريري",
         counselingTitle: "إرشاد المريض — الطعام والشراب",
         sourcesTitle: "المصادر الرسمية (NHS / EMC)",
         backendCheckFailedTitle: "برتقالي — تعذر إتمام فحص السلامة",
@@ -552,6 +558,7 @@ const els = {
     checkInteractionsBtn: document.getElementById("checkInteractionsBtn"),
     clearProMedsBtn: document.getElementById("clearProMedsBtn"),
     proRestrictionBanner: document.getElementById("proRestrictionBanner"),
+    proSummarySection: document.getElementById("proSummarySection"),
     interactionResults: document.getElementById("interactionResults"),
     proCounselingSection: document.getElementById("proCounselingSection"),
     proSourcesSection: document.getElementById("proSourcesSection"),
@@ -616,10 +623,35 @@ function getCombinedConditions() {
     return Array.from(new Set([...chips, ...extra]));
 }
 
+// Fix 1: Expand "Aspirin / NSAIDs" into ["aspirin", "nsaid"], lowercase & deduplicate
 function getCombinedAllergies() {
-    const chips = state.answers.allergyChips.filter((c) => c !== "None");
-    const extra = parseListArray(state.answers.otherAllergies);
-    return Array.from(new Set([...chips, ...extra]));
+    const expanded = [];
+    state.answers.allergyChips.forEach((chip) => {
+        if (!chip || chip === "None") return;
+        const norm = chip.trim().toLowerCase();
+        if (norm === "aspirin / nsaids" || norm === "aspirin/nsaids") {
+            expanded.push("aspirin", "nsaid");
+        } else {
+            expanded.push(norm);
+        }
+    });
+
+    parseListArray(state.answers.otherAllergies).forEach((item) => {
+        const norm = item.trim().toLowerCase();
+        if (norm === "aspirin / nsaids" || norm === "aspirin/nsaids") {
+            expanded.push("aspirin", "nsaid");
+        } else if (norm) {
+            expanded.push(norm);
+        }
+    });
+
+    return Array.from(new Set(expanded));
+}
+
+function hasAnyAllergySelection() {
+    const hasChip = state.answers.allergyChips.some((c) => c && c !== "None");
+    const hasOther = parseListArray(state.answers.otherAllergies).length > 0;
+    return hasChip || hasOther;
 }
 
 function saveProfileIfEnabled() {
@@ -669,16 +701,53 @@ function loadSavedProfile() {
     }
 }
 
+// Fix 3: Read GET /medicines response { items: [{ canonical, names }] } + fallbacks
 async function fetchMedicinesCatalog() {
     try {
         const res = await fetch(`${API_CONFIG.baseUrl}${API_CONFIG.endpoints.medicines}`);
         if (!res.ok) return;
         const data = await res.json();
-        if (Array.isArray(data)) {
-            state.medicinesCatalog = data;
-        } else if (Array.isArray(data?.medicines)) {
-            state.medicinesCatalog = data.medicines;
-        }
+
+        const rawItems = Array.isArray(data?.items)
+            ? data.items
+            : (Array.isArray(data?.medicines) ? data.medicines : (Array.isArray(data) ? data : []));
+
+        const seen = new Set();
+        const flat = [];
+
+        rawItems.forEach((entry) => {
+            if (typeof entry === "string") {
+                const name = entry.trim();
+                const key = name.toLowerCase();
+                if (name && !seen.has(key)) {
+                    seen.add(key);
+                    flat.push({ brand: name, generic: "" });
+                }
+                return;
+            }
+
+            const canonical = String(entry?.canonical || entry?.generic || entry?.name || "").trim();
+            const names = Array.isArray(entry?.names) ? entry.names : [];
+
+            if (canonical) {
+                const cKey = canonical.toLowerCase();
+                if (!seen.has(cKey)) {
+                    seen.add(cKey);
+                    flat.push({ brand: canonical, generic: canonical });
+                }
+            }
+
+            names.forEach((n) => {
+                const label = String(n || "").trim();
+                const nKey = label.toLowerCase();
+                if (label && !seen.has(nKey)) {
+                    seen.add(nKey);
+                    flat.push({ brand: label, generic: canonical });
+                }
+            });
+        });
+
+        state.medicinesCatalog = flat;
     } catch {
         // Graceful offline degradation
     }
@@ -688,15 +757,6 @@ function getAutocompleteMatches(query) {
     const q = String(query || "").trim().toLowerCase();
     if (!q || !state.medicinesCatalog.length) return [];
     return state.medicinesCatalog
-        .map((item) => {
-            if (typeof item === "string") {
-                return { brand: item, generic: "" };
-            }
-            return {
-                brand: item.brand || item.name || item.medicine || item.generic || "",
-                generic: item.generic || item.active_ingredient || ""
-            };
-        })
         .filter((m) => m.brand.toLowerCase().includes(q) || m.generic.toLowerCase().includes(q))
         .slice(0, 8);
 }
@@ -715,7 +775,9 @@ function bindAutocomplete(inputEl, dropdownEl, onSelect) {
             .map((m) => `
                 <div class="autocomplete-item" data-value="${escapeHtml(m.brand || m.generic)}">
                     <span>${escapeHtml(m.brand || m.generic)}</span>
-                    ${m.generic ? `<span class="autocomplete-generic">${escapeHtml(m.generic)}</span>` : ""}
+                    ${m.generic && m.generic.toLowerCase() !== (m.brand || "").toLowerCase()
+                        ? `<span class="autocomplete-generic">${escapeHtml(m.generic)}</span>`
+                        : ""}
                 </div>
             `)
             .join("");
@@ -917,7 +979,7 @@ function renderStep() {
             </div>
         `;
     } else if (state.step === 2) {
-        const showAllergyDetails = getCombinedAllergies().length > 0;
+        const showAllergyDetails = hasAnyAllergySelection();
         html += `
             <h2 class="section-title">${escapeHtml(dict.bgTitle)}</h2>
             <div class="form-group">
@@ -1044,7 +1106,12 @@ function renderStep() {
 
     els.prevBtn.disabled = state.step === 0;
     els.dontKnowBtn.hidden = state.step === 0 || state.step === 4;
-    const label = state.step === 4 ? dict.reviewAnswers : dict.next;
+
+    // Fix 5: Clear emergency continue label across EN / FR / AR
+    const label = state.step === 0
+        ? dict.noneOfTheseContinue
+        : (state.step === 4 ? dict.reviewAnswers : dict.next);
+
     els.nextBtn.innerHTML = `
         <span>${escapeHtml(label)}</span>
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" class="arrow-icon" aria-hidden="true">
@@ -1055,7 +1122,6 @@ function renderStep() {
 }
 
 function wireStepInteractions() {
-    // Emergency cards
     els.stepContainer.querySelectorAll("[data-emergency-key]").forEach((btn) => {
         btn.addEventListener("click", () => {
             const key = btn.dataset.emergencyKey;
@@ -1070,7 +1136,6 @@ function wireStepInteractions() {
         });
     });
 
-    // Sex segmented buttons
     els.stepContainer.querySelectorAll("[data-sex]").forEach((btn) => {
         btn.addEventListener("click", () => {
             state.answers.sex = btn.dataset.sex;
@@ -1082,7 +1147,6 @@ function wireStepInteractions() {
         });
     });
 
-    // Pregnancy segmented buttons
     els.stepContainer.querySelectorAll("[data-preg]").forEach((btn) => {
         btn.addEventListener("click", () => {
             state.answers.pregnant = btn.dataset.preg;
@@ -1091,7 +1155,6 @@ function wireStepInteractions() {
         });
     });
 
-    // Age & weight
     document.getElementById("ageInput")?.addEventListener("input", (e) => {
         state.answers.age = e.target.value.trim();
         saveProfileIfEnabled();
@@ -1101,7 +1164,6 @@ function wireStepInteractions() {
         saveProfileIfEnabled();
     });
 
-    // Chronic condition chips
     els.stepContainer.querySelectorAll("[data-cond-chip]").forEach((btn) => {
         btn.addEventListener("click", () => {
             const key = btn.dataset.condChip;
@@ -1120,7 +1182,6 @@ function wireStepInteractions() {
         });
     });
 
-    // Allergy chips
     els.stepContainer.querySelectorAll("[data-allergy-chip]").forEach((btn) => {
         btn.addEventListener("click", () => {
             const key = btn.dataset.allergyChip;
@@ -1142,7 +1203,7 @@ function wireStepInteractions() {
 
     const syncAllergyBox = () => {
         const box = document.getElementById("allergyReactionBox");
-        const active = getCombinedAllergies().length > 0;
+        const active = hasAnyAllergySelection();
         if (box) box.hidden = !active;
         if (!active) state.answers.allergy_reactions = "";
         saveProfileIfEnabled();
@@ -1202,7 +1263,6 @@ function wireStepInteractions() {
         }
     );
 
-    // Step 4 controls
     document.getElementById("symptomsInput")?.addEventListener("input", (e) => {
         state.answers.symptoms = e.target.value;
     });
@@ -1232,7 +1292,6 @@ function wireStepInteractions() {
         });
     });
 
-    // Step 5 controls
     const medInput = document.getElementById("medicineInput");
     medInput?.addEventListener("input", (e) => {
         state.answers.medicine = e.target.value;
@@ -1251,7 +1310,6 @@ function wireStepInteractions() {
 }
 
 function showEmergencyScreen() {
-    const dict = t();
     if (els.emergencySelectedList) {
         els.emergencySelectedList.innerHTML = state.answers.emergency
             .map((k) => {
@@ -1272,7 +1330,7 @@ function renderSummary() {
 
     const rows = [
         [dict.ageLabel, state.answers.age || "-"],
-        [dict.sexLabel, state.answers.sex || "-"],
+        [dict.sexLabel, state.answers.sex || "unknown"],
         [dict.weightLabel, state.answers.weight_kg || "-"],
         ...(state.answers.sex === "female" ? [[dict.pregnantLabel, state.answers.pregnant || "unknown"]] : []),
         [dict.conditionsLabel, conds.length ? conds.join(", ") : "-"],
@@ -1324,6 +1382,7 @@ function renderIngredientConfirm(data) {
     `;
 }
 
+// Fix 4: Default sex to "unknown" when unselected
 function buildCheckPayload() {
     const ageNum = state.answers.age !== "" ? Number(state.answers.age) : null;
     const weightNum = state.answers.weight_kg !== "" ? Number(state.answers.weight_kg) : null;
@@ -1334,7 +1393,7 @@ function buildCheckPayload() {
         active_ingredient: state.resolvedMedicine?.active_ingredient || null,
         emergency: state.answers.emergency,
         age: Number.isFinite(ageNum) ? ageNum : null,
-        sex: state.answers.sex || null,
+        sex: state.answers.sex || "unknown",
         weight_kg: Number.isFinite(weightNum) ? weightNum : null,
         pregnant: state.answers.sex === "female" ? (state.answers.pregnant || "unknown") : "unknown",
         conditions: getCombinedConditions(),
@@ -1354,25 +1413,25 @@ function buildCheckPayload() {
     };
 }
 
+// Fix 4: Escape full raw string first before replacing markers or line breaks
 function formatGuideHtml(explanation) {
     if (!explanation) return "";
-    const text = String(explanation);
+    let safe = escapeHtml(String(explanation));
     const sections = [
         "WHAT CAN HAPPEN",
         "WHAT TO DO",
         "CALL A DOCTOR IF YOU HAVE"
     ];
-    const hasMarkers = sections.some((s) => text.toUpperCase().includes(s));
+    const hasMarkers = sections.some((s) => safe.toUpperCase().includes(s));
     if (!hasMarkers) {
-        return `<p>${escapeHtml(text)}</p>`;
+        return `<p>${safe.replace(/\n/g, "<br>")}</p>`;
     }
-    let formatted = text;
     sections.forEach((marker) => {
         const re = new RegExp(`(${marker}:?)`, "gi");
-        formatted = formatted.replace(re, `</div><div class="guide-section"><strong>$1</strong>`);
+        safe = safe.replace(re, `</div><div class="guide-section"><strong>$1</strong>`);
     });
-    formatted = formatted.replace(/^<\/div>/, "") + "</div>";
-    return formatted.replace(/\n/g, "<br>");
+    safe = safe.replace(/^<\/div>/, "") + "</div>";
+    return safe.replace(/\n/g, "<br>");
 }
 
 function renderResult(result) {
@@ -1466,6 +1525,7 @@ function getPairSeverityClass(severity) {
     return "pair-slate";
 }
 
+// Fix 2: Match /pro/compare contract (ddinter, pairs, food_drink object/array, summary, fallbacks)
 function renderProResponse(data) {
     const dict = t();
     state.lastProResponse = data;
@@ -1480,40 +1540,96 @@ function renderProResponse(data) {
         }
     }
 
-    const pairs = Array.isArray(data?.interactions)
-        ? data.interactions
-        : (Array.isArray(data?.clashes) ? data.clashes : []);
-
-    if (!pairs.length) {
-        els.interactionResults.innerHTML = `<div class="pair-card pair-slate">${escapeHtml(dict.noClashes)}</div>`;
-    } else {
-        els.interactionResults.innerHTML = pairs
-            .map((p) => {
-                const a = escapeHtml(p.a ?? p.drug_a ?? "");
-                const b = escapeHtml(p.b ?? p.drug_b ?? "");
-                const sev = p.severity || p.level || "";
-                const cls = getPairSeverityClass(sev);
-                const desc = escapeHtml(p.description || p.why || "");
-                return `
-                    <div class="pair-card ${cls}">
-                        <div><strong>${a} + ${b}</strong>${sev ? ` — <span>${escapeHtml(sev)}</span>` : ""}</div>
-                        ${desc ? `<div style="margin-top:4px;">${desc}</div>` : ""}
-                    </div>
-                `;
-            })
-            .join("");
+    if (els.proSummarySection) {
+        if (data?.summary) {
+            els.proSummarySection.innerHTML = `<strong>${escapeHtml(dict.summarySectionTitle)}</strong><div style="margin-top:4px;">${formatGuideHtml(data.summary)}</div>`;
+            els.proSummarySection.hidden = false;
+        } else {
+            els.proSummarySection.hidden = true;
+        }
     }
 
-    const counseling = Array.isArray(data?.food_drink_counseling)
-        ? data.food_drink_counseling
-        : (Array.isArray(data?.food_drink) ? data.food_drink : []);
+    const cardsHtml = [];
 
+    if (Array.isArray(data?.pairs) && data.pairs.length) {
+        data.pairs.forEach((p) => {
+            const pairLabel = Array.isArray(p.pair) ? p.pair.join(" + ") : String(p.pair || "");
+            const sev = p.level || p.severity || "";
+            const cls = getPairSeverityClass(sev);
+            const why = p.why || p.description || "";
+            const srcs = Array.isArray(p.sources) && p.sources.length ? p.sources.join(", ") : "";
+            cardsHtml.push(`
+                <div class="pair-card ${cls}">
+                    <div><strong>${escapeHtml(pairLabel)}</strong>${sev ? ` — <span>${escapeHtml(sev)}</span>` : ""}</div>
+                    ${why ? `<div style="margin-top:4px;">${escapeHtml(why)}</div>` : ""}
+                    ${srcs ? `<div style="margin-top:4px;"><small>${escapeHtml(srcs)}</small></div>` : ""}
+                </div>
+            `);
+        });
+    }
+
+    if (Array.isArray(data?.ddinter) && data.ddinter.length) {
+        data.ddinter.forEach((d) => {
+            const pairLabel = String(d.pair || "");
+            const sev = d.level || "";
+            const cls = getPairSeverityClass(sev);
+            const guidance = d.guidance || "";
+            cardsHtml.push(`
+                <div class="pair-card ${cls}">
+                    <div><strong>DDInter: ${escapeHtml(pairLabel)}</strong>${sev ? ` — <span>${escapeHtml(sev)}</span>` : ""}</div>
+                    ${guidance ? `<div style="margin-top:4px;">${escapeHtml(guidance)}</div>` : ""}
+                </div>
+            `);
+        });
+    }
+
+    if (!cardsHtml.length) {
+        const legacy = Array.isArray(data?.interactions)
+            ? data.interactions
+            : (Array.isArray(data?.clashes) ? data.clashes : []);
+        legacy.forEach((p) => {
+            const label = Array.isArray(p.pair) ? p.pair.join(" + ") : `${p.a ?? p.drug_a ?? ""} + ${p.b ?? p.drug_b ?? ""}`;
+            const sev = p.severity || p.level || "";
+            const cls = getPairSeverityClass(sev);
+            const desc = p.description || p.why || p.guidance || "";
+            cardsHtml.push(`
+                <div class="pair-card ${cls}">
+                    <div><strong>${escapeHtml(label)}</strong>${sev ? ` — <span>${escapeHtml(sev)}</span>` : ""}</div>
+                    ${desc ? `<div style="margin-top:4px;">${escapeHtml(desc)}</div>` : ""}
+                </div>
+            `);
+        });
+    }
+
+    els.interactionResults.innerHTML = cardsHtml.length
+        ? cardsHtml.join("")
+        : `<div class="pair-card pair-slate">${escapeHtml(dict.noClashes)}</div>`;
+
+    const foodDrink = data?.food_drink;
     if (els.proCounselingSection) {
-        if (counseling.length > 0) {
+        if (foodDrink && typeof foodDrink === "object" && !Array.isArray(foodDrink)) {
+            const entries = Object.entries(foodDrink).filter(([, list]) => Array.isArray(list) && list.length > 0);
+            if (entries.length > 0) {
+                els.proCounselingSection.innerHTML = `
+                    <strong>${escapeHtml(dict.counselingTitle)}</strong>
+                    ${entries.map(([med, items]) => `
+                        <div class="pro-counseling-group">
+                            <strong>${escapeHtml(med)}</strong>
+                            <ul class="reasons-list" style="margin-top:4px;">
+                                ${items.map((it) => `<li>${escapeHtml(it)}</li>`).join("")}
+                            </ul>
+                        </div>
+                    `).join("")}
+                `;
+                els.proCounselingSection.hidden = false;
+            } else {
+                els.proCounselingSection.hidden = true;
+            }
+        } else if (Array.isArray(foodDrink) && foodDrink.length > 0) {
             els.proCounselingSection.innerHTML = `
                 <strong>${escapeHtml(dict.counselingTitle)}</strong>
                 <ul class="reasons-list" style="margin-top:6px;">
-                    ${counseling.map((c) => `<li>${escapeHtml(c)}</li>`).join("")}
+                    ${foodDrink.map((c) => `<li>${escapeHtml(c)}</li>`).join("")}
                 </ul>
             `;
             els.proCounselingSection.hidden = false;
@@ -1578,12 +1694,11 @@ els.prevBtn?.addEventListener("click", () => {
 
 els.dontKnowBtn?.addEventListener("click", () => {
     if (state.step === 1) {
-        if (!state.answers.age) state.answers.age = "";
-        if (!state.answers.weight_kg) state.answers.weight_kg = "";
+        if (!state.answers.sex) state.answers.sex = "unknown";
         if (state.answers.sex === "female") state.answers.pregnant = "unknown";
     } else if (state.step === 2) {
         if (!state.answers.past_history) state.answers.past_history = "unknown";
-        if (getCombinedAllergies().length && !state.answers.allergy_reactions) {
+        if (hasAnyAllergySelection() && !state.answers.allergy_reactions) {
             state.answers.allergy_reactions = "unknown";
         }
     } else if (state.step === 3) {
@@ -1676,7 +1791,6 @@ els.runWarningsBtn?.addEventListener("click", async () => {
         const result = await apiPost(API_CONFIG.endpoints.check, payload);
         renderResult(result);
     } catch {
-        // Strict safety rule: NEVER render white on /check failure
         renderResult({
             level: "orange",
             title: dict.backendCheckFailedTitle,
@@ -1732,7 +1846,6 @@ els.printSummaryBtn?.addEventListener("click", () => {
     window.print();
 });
 
-// Pro Portal listeners (X-Pro-Key, no hardcoded password)
 els.internLoginForm?.addEventListener("submit", (e) => {
     e.preventDefault();
     const dict = t();
@@ -1771,6 +1884,7 @@ els.clearProMedsBtn?.addEventListener("click", () => {
     renderProChips();
     if (els.interactionResults) els.interactionResults.innerHTML = "";
     if (els.proRestrictionBanner) els.proRestrictionBanner.hidden = true;
+    if (els.proSummarySection) els.proSummarySection.hidden = true;
     if (els.proCounselingSection) els.proCounselingSection.hidden = true;
     if (els.proSourcesSection) els.proSourcesSection.hidden = true;
 });
