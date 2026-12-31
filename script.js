@@ -1,16 +1,17 @@
-// ========================================================
-// DDI Checker - Production-Grade Client Script
-// EN / FR / AR + RTL/LTR + Conditional Logic + Safety Rules
-// ========================================================
+// =====================================================================
+// DDI checker - Production Client Script (EN / FR / AR + RTL/LTR)
+// Exact API Integration, Conditional UI & Strict Safety Rules
+// =====================================================================
 
 const API_CONFIG = {
     baseUrl: "http://127.0.0.1:8000",
     endpoints: {
-        check: "/check",
+        medicines: "/medicines",
         findMedicine: "/find-medicine",
-        interactions: "/interactions"
+        check: "/check",
+        proCompare: "/pro/compare"
     },
-    internDemoCode: "INTERN2026"
+    profileStorageKey: "ddi_checker_profile_v1"
 };
 
 const NONE_TOKENS = new Set([
@@ -25,408 +26,469 @@ const UNKNOWN_TOKENS = new Set([
     "لا أعرف", "لا اعرف", "غير معروف"
 ]);
 
+const CHRONIC_CHIPS = [
+    { key: "High Blood Pressure", en: "High Blood Pressure", fr: "Hypertension", ar: "ارتفاع ضغط الدم" },
+    { key: "Diabetes", en: "Diabetes", fr: "Diabète", ar: "السكري" },
+    { key: "Heart Disease", en: "Heart Disease", fr: "Maladie cardiaque", ar: "أمراض القلب" },
+    { key: "Kidney Disease", en: "Kidney Disease", fr: "Maladie rénale", ar: "أمراض الكلى" },
+    { key: "Liver Disease", en: "Liver Disease", fr: "Maladie hépatique", ar: "أمراض الكبد" },
+    { key: "Asthma", en: "Asthma", fr: "Asthme", ar: "الربو" },
+    { key: "Stomach Ulcer", en: "Stomach Ulcer", fr: "Ulcère gastrique", ar: "قرحة المعدة" },
+    { key: "Bleeding Problem", en: "Bleeding Problem", fr: "Trouble de coagulation", ar: "اضطراب النزيف" },
+    { key: "None", en: "None", fr: "Aucun", ar: "لا يوجد" }
+];
+
+const ALLERGY_CHIPS = [
+    { key: "Penicillin", en: "Penicillin", fr: "Pénicilline", ar: "البنسلين" },
+    { key: "Aspirin / NSAIDs", en: "Aspirin / NSAIDs", fr: "Aspirine / AINS", ar: "الأسبرين / مضادات الالتهاب" },
+    { key: "Sulfonamides", en: "Sulfonamides", fr: "Sulfamides", ar: "السلفوناميدات" },
+    { key: "None", en: "None", fr: "Aucune", ar: "لا يوجد" }
+];
+
+const DURATION_OPTIONS = [
+    { value: "< 1 hour", en: "< 1 hour", fr: "< 1 heure", ar: "أقل من ساعة" },
+    { value: "Today", en: "Today", fr: "Aujourd'hui", ar: "اليوم" },
+    { value: "2-6 days", en: "2–6 days", fr: "2–6 jours", ar: "2–6 أيام" },
+    { value: "1+ week", en: "1+ week", fr: "1+ semaine", ar: "أسبوع أو أكثر" }
+];
+
+const SEVERITY_OPTIONS = [
+    { value: "Mild", en: "Mild", fr: "Légère", ar: "خفيفة" },
+    { value: "Moderate", en: "Moderate", fr: "Modérée", ar: "متوسطة" },
+    { value: "Severe", en: "Severe", fr: "Sévère", ar: "شديدة" }
+];
+
+const DOCTOR_CONFIRMED_OPTIONS = [
+    { value: "yes", en: "Yes", fr: "Oui", ar: "نعم" },
+    { value: "no", en: "No", fr: "Non", ar: "لا" },
+    { value: "unknown", en: "Not sure", fr: "Incertain", ar: "غير متأكد" }
+];
+
+const EMERGENCY_OPTIONS = [
+    { key: "chest_pain", icon: "🫀", en: "Chest pain", fr: "Douleur thoracique", ar: "ألم في الصدر" },
+    { key: "breathing", icon: "🫁", en: "Trouble breathing", fr: "Difficulté à respirer", ar: "صعوبة في التنفس" },
+    { key: "swelling", icon: "😶‍🌫️", en: "Swollen face or throat", fr: "Visage ou gorge gonflés", ar: "تورم الوجه أو الحلق" },
+    { key: "fainting", icon: "💫", en: "Fainting or confusion", fr: "Évanouissement ou confusion", ar: "إغماء أو ارتباك" },
+    { key: "weakness", icon: "🗣️", en: "Sudden weakness or speech trouble", fr: "Faiblesse soudaine ou parole", ar: "ضعف مفاجئ أو صعوبة بالكلام" },
+    { key: "bleeding", icon: "🩸", en: "Heavy bleeding", fr: "Saignement abondant", ar: "نزيف حاد" },
+    { key: "headache", icon: "⚡", en: "Sudden severe headache", fr: "Céphalée soudaine intense", ar: "صداع مفاجئ شديد" }
+];
+
 const state = {
     step: 0,
     language: "en",
+    medicinesCatalog: [],
     resolvedMedicine: null,
-    internSignedIn: false,
-    lastClashesResponse: null,
+    proKey: "",
+    proAuthenticated: false,
+    proMeds: [],
+    lastProResponse: null,
     lastResult: null,
     isSubmitting: false,
     returnToMedicineAfterEmergency: false,
+    saveProfile: true,
     answers: {
         emergency: [],
         age: "",
         sex: "",
-        weight: "",
-        pregnant: "",
-        conditions: "",
-        pastIllnesses: "",
-        allergies: "",
-        allergySeverity: "",
-        current_medicines: "",
-        herbsVitamins: "",
+        weight_kg: "",
+        pregnant: "unknown",
+        conditionChips: [],
+        otherConditions: "",
+        past_history: "",
+        allergyChips: [],
+        otherAllergies: "",
+        allergy_reactions: "",
+        current_medicines_text: "",
+        herbs_vitamins_text: "",
         symptoms: "",
-        symptomStart: "",
-        severity: "",
-        illnessName: "",
-        doctorConfirmed: "",
+        symptom_duration: "",
+        symptom_severity: "",
+        illness_name: "",
+        doctor_confirmed: "unknown",
         medicine: "",
         dose: "",
-        recommendedBy: ""
+        recommended_by: ""
     }
-};
-
-function parseListField(raw) {
-    if (raw == null) return null;
-    const text = String(raw).trim();
-    if (!text) return null;
-    const lower = text.toLowerCase();
-    if (UNKNOWN_TOKENS.has(lower)) return null;
-    if (NONE_TOKENS.has(lower)) return [];
-    const items = text
-        .split(/[,،;\n]+/)
-        .map((s) => s.trim())
-        .filter((s) => s.length > 0 && !NONE_TOKENS.has(s.toLowerCase()) && !UNKNOWN_TOKENS.has(s.toLowerCase()));
-    return items.length ? items : [];
-}
-
-function hasActiveAllergies(raw) {
-    const parsed = parseListField(raw);
-    return Array.isArray(parsed) && parsed.length > 0;
-}
-
-function parseScalarField(raw) {
-    if (raw == null) return null;
-    const text = String(raw).trim();
-    if (!text) return null;
-    if (UNKNOWN_TOKENS.has(text.toLowerCase())) return null;
-    return text;
-}
-
-function parsePregnancyPayload(val) {
-    if (state.answers.sex !== "female") return null;
-    if (val === "yes") return true;
-    if (val === "no") return false;
-    if (val === "not_applicable") return "not_applicable";
-    return null;
-}
-
-function buildCurrentMedicinesPayload() {
-    const meds = parseListField(state.answers.current_medicines);
-    const herbs = parseListField(state.answers.herbsVitamins);
-
-    if (meds === null && herbs === null) return null;
-    return [
-        ...(Array.isArray(meds) ? meds : []),
-        ...(Array.isArray(herbs) ? herbs : [])
-    ];
-}
-
-const emergencyOptions = [
-    { key: "chest_pain", en: "Chest pain", fr: "Douleur thoracique", ar: "ألم في الصدر" },
-    { key: "breathing", en: "Trouble breathing", fr: "Difficulté à respirer", ar: "صعوبة في التنفس" },
-    { key: "swelling", en: "Swollen face or throat", fr: "Visage ou gorge gonflés", ar: "تورم الوجه أو الحلق" },
-    { key: "fainting", en: "Fainting or confusion", fr: "Évanouissement ou confusion", ar: "إغماء أو ارتباك" },
-    { key: "weakness", en: "Sudden weakness or trouble speaking", fr: "Faiblesse soudaine ou trouble de la parole", ar: "ضعف مفاجئ أو صعوبة في الكلام" },
-    { key: "bleeding", en: "Heavy bleeding", fr: "Saignement abondant", ar: "نزيف حاد" },
-    { key: "headache", en: "Sudden severe headache", fr: "Maux de tête soudains et intenses", ar: "صداع مفاجئ شديد" }
-];
-
-const optionLabels = {
-    male: { en: "Male", fr: "Homme", ar: "ذكر" },
-    female: { en: "Female", fr: "Femme", ar: "أنثى" },
-    no: { en: "No", fr: "Non", ar: "لا" },
-    yes: { en: "Yes", fr: "Oui", ar: "نعم" },
-    not_applicable: { en: "Not applicable", fr: "Non applicable", ar: "غير منطبق" },
-    unknown: { en: "I don't know", fr: "Je ne sais pas", ar: "لا أعرف" }
-};
-
-const stepsConfig = [
-    {
-        id: "emergency",
-        isEmergency: true,
-        title: {
-            en: "1. Emergency Check: Do you have any of these warning signs right now?",
-            fr: "1. Urgence : Avez-vous l'un de ces signes maintenant ?",
-            ar: "1. فحص الطوارئ: هل تعاني من أيٍّ من هذه العلامات الآن؟"
-        }
-    },
-    {
-        id: "about",
-        fields: [
-            { name: "age", type: "number", label: { en: "Age", fr: "Âge", ar: "العمر" } },
-            {
-                name: "sex",
-                type: "select",
-                options: ["male", "female"],
-                label: { en: "Sex", fr: "Sexe", ar: "الجنس" }
-            },
-            { name: "weight", type: "text", label: { en: "Weight (kg)", fr: "Poids (kg)", ar: "الوزن (كغ)" } },
-            {
-                name: "pregnant",
-                type: "select",
-                options: ["no", "yes", "not_applicable", "unknown"],
-                conditionalOnFemale: true,
-                label: { en: "Pregnancy or breastfeeding", fr: "Grossesse ou allaitement", ar: "هل يوجد حمل أو رضاعة؟" }
-            }
-        ],
-        title: { en: "2. About You", fr: "2. À propos de vous", ar: "2. معلومات عنك" }
-    },
-    {
-        id: "background",
-        fields: [
-            { name: "conditions", type: "text", label: { en: "Chronic diseases (type 'none' if none)", fr: "Maladies chroniques ('aucune' si aucune)", ar: "الأمراض المزمنة (اكتب 'لا يوجد' إن لم تكن)" } },
-            { name: "pastIllnesses", type: "text", label: { en: "Past illnesses and surgeries", fr: "Maladies et opérations passées", ar: "الأمراض والعمليات السابقة" } },
-            { name: "allergies", type: "text", label: { en: "Allergies and reactions (type 'none' if none)", fr: "Allergies et réactions ('aucune' si aucune)", ar: "الحساسيات والتفاعلات (اكتب 'لا يوجد' إن لم تكن)" } },
-            {
-                name: "allergySeverity",
-                type: "text",
-                conditionalOnAllergy: true,
-                placeholder: {
-                    en: "e.g., mild rash, moderate hives, severe anaphylaxis",
-                    fr: "ex. : éruption légère, urticaire modérée, anaphylaxie sévère",
-                    ar: "مثال: طفح خفيف، شرى متوسط، تحسس شديد"
-                },
-                label: {
-                    en: "Allergy severity",
-                    fr: "Sévérité de l'allergie",
-                    ar: "شدة الحساسية"
-                }
-            },
-            { name: "current_medicines", type: "text", label: { en: "Current medicines (type 'none' if none)", fr: "Médicaments actuels ('aucun' si aucun)", ar: "الأدوية الحالية (اكتب 'لا يوجد' إن لم تكن)" } },
-            { name: "herbsVitamins", type: "text", label: { en: "Herbs and vitamins (sent with current medicines)", fr: "Plantes et vitamines (envoyées avec médicaments)", ar: "الأعشاب والفيتامينات (تُرسل مع الأدوية الحالية)" } }
-        ],
-        title: { en: "3. What You Have / Background", fr: "3. Antécédents", ar: "3. مما تعاني / الخلفية" }
-    },
-    {
-        id: "today",
-        fields: [
-            { name: "symptoms", type: "text", label: { en: "Today's symptoms", fr: "Symptômes du jour", ar: "أعراض اليوم" } },
-            { name: "symptomStart", type: "text", label: { en: "When they started", fr: "Quand ont-ils commencé", ar: "متى بدأت" } },
-            { name: "severity", type: "text", label: { en: "How bad they are", fr: "Gravité", ar: "شدتها" } },
-            { name: "illnessName", type: "text", label: { en: "Illness name if known", fr: "Nom de la maladie si connu", ar: "اسم المرض إن كان معروفاً" } },
-            { name: "doctorConfirmed", type: "text", label: { en: "Whether a doctor said so", fr: "Un médecin l'a-t-il confirmé", ar: "هل قال طبيب ذلك" } }
-        ],
-        title: { en: "4. Today's Symptoms", fr: "4. Symptômes d'aujourd'hui", ar: "4. أعراض اليوم" }
-    },
-    {
-        id: "medicine",
-        fields: [
-            { name: "medicine", type: "text", label: { en: "Medicine name to take", fr: "Nom du médicament à prendre", ar: "اسم الدواء المراد تعاطيه" } },
-            { name: "dose", type: "text", label: { en: "Dose on the box", fr: "Dose sur la boîte", ar: "الجرعة على العلبة" } },
-            { name: "recommendedBy", type: "text", label: { en: "Who suggested or recommended it", fr: "Qui l'a suggéré ou recommandé", ar: "من اقترحه أو أوصى به" } }
-        ],
-        title: { en: "5. The Medicine", fr: "5. Le médicament", ar: "5. الدواء" }
-    }
-];
-
-const fieldLabels = {
-    age: { en: "Age", fr: "Âge", ar: "العمر" },
-    sex: { en: "Sex", fr: "Sexe", ar: "الجنس" },
-    weight: { en: "Weight (kg)", fr: "Poids (kg)", ar: "الوزن (كغ)" },
-    pregnant: { en: "Pregnancy or breastfeeding", fr: "Grossesse ou allaitement", ar: "الحمل أو الرضاعة" },
-    conditions: { en: "Chronic diseases", fr: "Maladies chroniques", ar: "الأمراض المزمنة" },
-    pastIllnesses: { en: "Past illnesses and surgeries", fr: "Maladies et opérations passées", ar: "الأمراض والعمليات السابقة" },
-    allergies: { en: "Allergies and reactions", fr: "Allergies et réactions", ar: "الحساسيات والتفاعلات" },
-    allergySeverity: { en: "Allergy severity", fr: "Sévérité de l'allergie", ar: "شدة الحساسية" },
-    current_medicines: { en: "Current medicines", fr: "Médicaments actuels", ar: "الأدوية الحالية" },
-    herbsVitamins: { en: "Herbs and vitamins", fr: "Plantes et vitamines", ar: "الأعشاب والفيتامينات" },
-    symptoms: { en: "Today's symptoms", fr: "Symptômes du jour", ar: "أعراض اليوم" },
-    symptomStart: { en: "When they started", fr: "Quand ont-ils commencé", ar: "متى بدأت" },
-    severity: { en: "How bad they are", fr: "Gravité", ar: "شدتها" },
-    illnessName: { en: "Illness name", fr: "Nom de la maladie", ar: "اسم المرض" },
-    doctorConfirmed: { en: "Doctor confirmed", fr: "Confirmé par un médecin", ar: "تأكيد الطبيب" },
-    medicine: { en: "Medicine name", fr: "Nom du médicament", ar: "اسم الدواء" },
-    dose: { en: "Dose on the box", fr: "Dose sur la boîte", ar: "الجرعة على العلبة" },
-    recommendedBy: { en: "Suggested by", fr: "Suggéré par", ar: "من اقترحه" }
 };
 
 const uiText = {
     en: {
-        pageTitle: "DDI Checker | Medication Safety Assistant",
-        badgeDemo: "University Club Demo",
-        heroKicker: "Clinical Safety Assistant",
-        heroTitle: "Check medication safety before taking the next dose",
-        heroPill1: "5-step triage & emergency check",
-        heroPill2: "Medicines, herbs & allergy severity",
-        heroPill3: "EN / FR / AR with RTL support",
-        startQuestions: "Start Questions",
-        tagline: "Your intelligent medication safety companion",
-        disclaimer: "⚠️ University club demo only — not a medical diagnosis, prescription, or clinical safety guarantee.",
-        internBtn: "Intern Login",
+        pageTitle: "DDI checker | Medication Safety Assistant",
+        badgeDemo: "Demo",
+        backToPatient: "← Back to Patient Mode",
+        internBtn: "Clinician / Intern Portal",
+        heroKicker: "Deterministic Medication Safety",
+        heroTitle: "Know if a medicine is safe to take—before the next dose.",
+        appTagline: "DDI checker checks emergency red flags, allergies, chronic conditions, herbs, and drug-drug interactions in plain language designed for patients and older adults.",
+        disclaimer: "⚠️ Educational & club demo only — not a medical diagnosis, prescription, or clinical safety guarantee.",
+        startPatientCheck: "Start Patient Check",
+        previewEyebrow: "Live Verdict Preview",
+        previewRedTitle: "RED — Do Not Take",
+        previewRedDesc: "Urgent clash or severe allergy trigger",
+        previewOrangeTitle: "ORANGE — Ask Pharmacist",
+        previewOrangeDesc: "Dose, kidney, or interaction caution",
+        previewWhiteTitle: "WHITE — No Rule Alert",
+        previewWhiteDesc: "Verify with pharmacist before dosing",
+        previewFoodTitle: "Food & Drink Warnings",
+        previewFoodDesc: "Flags alcohol, grapefruit, caffeine, or dairy conflicts automatically.",
+        statMedicines: "Verified Medicines",
+        statPowered: "Powered",
+        statLangs: "RTL Ready",
+        statDeterministic: "Deterministic",
+        loadingText: "Checking 100-medicine rules & DDInter database...",
+        footerText: "© 2026 DDI checker | Medication Safety Assistant",
         back: "Back",
         next: "Next",
-        reviewBtn: "Review Answers",
+        reviewAnswers: "Review Answers",
         dontKnow: "I don't know",
-        unknownValue: "I don't know",
-        notApplicableValue: "Not applicable",
-        loadingText: "Checking...",
+        emergencyTitle: "1. Emergency Check",
+        emergencySub: "Select any warning sign happening right now. Any selection stops immediately for emergency care.",
+        aboutTitle: "2. About You",
+        sexLabel: "Sex",
+        male: "Male",
+        female: "Female",
+        ageLabel: "Age",
+        weightLabel: "Weight (kg)",
+        pregnantLabel: "Pregnancy or breastfeeding",
+        pregYes: "Yes",
+        pregNo: "No",
+        pregUnknown: "Unknown",
+        bgTitle: "3. Medical Background",
+        conditionsLabel: "Chronic Conditions",
+        otherConditionsLabel: "Other conditions (optional)",
+        pastHistoryLabel: "Past illnesses & surgeries",
+        allergiesLabel: "Allergies",
+        otherAllergiesLabel: "Other allergies (optional)",
+        allergyReactionsLabel: "Allergy reaction / severity",
+        currentMedsLabel: "Current medicines",
+        herbsLabel: "Herbs & vitamins",
+        saveProfileLabel: "Save my profile on this device (Steps 2–3)",
+        todayTitle: "4. Today's Problem",
+        symptomsLabel: "Symptoms",
+        durationLabel: "Symptom duration",
+        severityLabel: "Severity",
+        illnessLabel: "Illness name (if known)",
+        doctorLabel: "Doctor confirmed",
+        medTitle: "5. Target Medicine",
+        medicineLabel: "Medicine name (required)",
+        medicinePlaceholder: "Search brand or generic (e.g., Doliprane, ibuprofen)",
+        doseLabel: "Dose on the box",
+        recommendedLabel: "Recommended by",
+        medicineRequiredMsg: "Please enter or select a medicine name before continuing.",
         summaryTitle: "Review Your Answers",
-        summarySub: "Please verify your information before looking up the ingredient.",
+        summarySub: "Confirm your details before looking up the active ingredient.",
         editAnswers: "Edit Answers",
         findIngredient: "Find Active Ingredient",
         ingredientTitle: "Confirm Medicine Ingredient",
-        ingredientSubtitle: "Verifying chemical entity mapping from clinical databases",
-        notRecognised: "not recognised",
-        checkWarnings: "Check Warnings",
-        emergencyTitle: "Get Emergency Help Now",
-        emergencyBody: "Please call emergency services or go to the nearest emergency room immediately. Do not take any unprescribed medications.",
-        startOver: "Start Over",
-        anotherMedicine: "Check Another Medicine",
-        resetAll: "Reset All",
-        reasonsHeader: "Detected Risk Factors:",
-        whiteDisclaimer: "⚠️ Note: A white result indicates no specific warnings were detected in our current ruleset, but it does NOT guarantee medicine is safe for you.",
-        internTitle: "Medical Intern & Specialist Portal",
-        internTag: "Restricted professional tools for clinical testing & validation",
-        internCodeLabel: "Access Code",
-        internCodePlaceholder: "Enter INTERN2026",
-        internLoginBtn: "Sign In",
-        internInvalidCode: "Invalid access code. Use INTERN2026 for the demo.",
-        internSignedIn: "Signed in to Intern & Specialist Portal.",
-        interactionHeading: "Interaction Checker (2+ Medicines)",
-        interactionDesc: "Analyzes contraindications and clashes between multiple therapeutics.",
-        interactionLabel: "Medicines (comma separated)",
-        interactionPlaceholder: "e.g., warfarin, ibuprofen, aspirin",
-        checkInteractionsBtn: "Check Interactions",
-        enterTwoMeds: "Please enter at least 2 medicines separated by commas.",
-        noClashes: "No clashes found.",
-        notRecognisedLabel: "Not recognised",
-        notFullyCheckedLabel: "Not fully checked",
-        noteLabel: "Note",
+        ingredientSubtitle: "Mapping brand or generic name to active ingredient",
         activeIngredient: "Active ingredient",
+        notRecognised: "not recognised",
         source: "Source",
         matchedFrom: "Matched from",
-        noneSelected: "None selected",
+        checkWarnings: "Check Warnings",
+        emergencyAlertTitle: "Get Emergency Help Now",
+        emergencyAlertBody: "Call emergency services or go to the nearest emergency room immediately. Do not take unprescribed medications.",
+        startOver: "Start Over",
+        reasonsHeader: "Why This Result",
+        foodDrinkHeader: "Food & Drink to Avoid",
+        guideHeader: "AI Plain-Language Guide",
+        printSummary: "Print / Save Summary",
+        anotherMedicine: "Check Another Medicine",
+        resetAll: "Reset All",
+        whiteDisclaimer: "⚠️ Note: A white result indicates no specific warnings were detected in our current ruleset, but it does NOT guarantee the medicine is safe for you.",
+        internTitle: "Clinician & Intern Portal",
+        portalTag: "Multi-drug interaction comparison via X-Pro-Key authentication",
+        internCodeLabel: "Professional Access Key (X-Pro-Key)",
+        internCodePlaceholder: "Enter your pro access key",
+        internLoginBtn: "Unlock Workspace",
+        keyRequired: "Please enter your professional access key.",
+        authFailed: "Authentication failed (HTTP 401). Check your X-Pro-Key and try again.",
+        workspaceUnlocked: "Workspace ready. Enter at least 2 medicines to compare.",
+        interactionHeading: "Multi-Drug Comparison (2+ Medicines)",
+        proMedLabel: "Add Medicine",
+        proMedPlaceholder: "e.g., warfarin, ibuprofen + aspirin",
+        addBtn: "Add",
+        compareBtn: "Compare Interactions",
+        clearListBtn: "Clear List",
+        needTwoMeds: "Add or enter at least 2 medicines to compare.",
+        compareFailed: "Could not complete multi-drug comparison. Verify backend connectivity and X-Pro-Key.",
+        limitedRestrictionBanner: "Limited Restriction Data: Some medicines are not in medicines.json. Deterministic rule coverage is limited for those items; DDInter pair findings are shown below.",
+        noClashes: "No pairwise clashes returned.",
+        counselingTitle: "Patient Counseling — Food & Drink",
+        sourcesTitle: "Official Sources (NHS / EMC)",
+        backendCheckFailedTitle: "ORANGE — Safety Check Could Not Be Completed",
+        backendCheckFailedAction: "Do not rely on a blank/white verdict. Ask a pharmacist or doctor before taking this medicine.",
+        backendCheckFailedReason: "Unable to reach the DDI checker safety engine (/check).",
         levels: {
-            red: { badge: "HIGH RISK", title: "RED — Do Not Take / Urgent Warning", action: "Do not take this medicine until a doctor or pharmacist checks it." },
-            orange: { badge: "CAUTION", title: "ORANGE — Caution / Ask a Pharmacist or Doctor", action: "Ask a pharmacist or doctor before taking this medicine." },
-            white: { badge: "NO WARNINGS IN RULESET", title: "WHITE — No Specific Warning Found", action: "No specific warning was found in the current ruleset, but double-check with a pharmacist." }
+            red: { badge: "RED", title: "RED — Do Not Take", action: "Do not take this medicine until a doctor or pharmacist reviews it." },
+            orange: { badge: "ORANGE", title: "ORANGE — Caution", action: "Ask a pharmacist or doctor before taking this medicine." },
+            white: { badge: "WHITE", title: "WHITE — No Rule Alert", action: "No specific warning found in our current ruleset; verify with a pharmacist." }
         }
     },
     fr: {
-        pageTitle: "DDI Checker | Assistant de sécurité médicamenteuse",
-        badgeDemo: "Démo club universitaire",
-        heroKicker: "Assistant de sécurité clinique",
-        heroTitle: "Vérifiez la sécurité d'un médicament avant la prochaine prise",
-        heroPill1: "Triage en 5 étapes et urgence",
-        heroPill2: "Médicaments, plantes et sévérité allergie",
-        heroPill3: "EN / FR / AR avec prise en charge RTL",
-        startQuestions: "Commencer les questions",
-        tagline: "Votre compagnon intelligent de sécurité médicamenteuse",
-        disclaimer: "⚠️ Démo de club universitaire uniquement — ceci n'est ni un diagnostic, ni une ordonnance, ni une garantie de sécurité.",
-        internBtn: "Connexion interne",
+        pageTitle: "DDI checker | Assistant de sécurité médicamenteuse",
+        badgeDemo: "Démo",
+        backToPatient: "← Mode patient",
+        internBtn: "Portail clinicien / interne",
+        heroKicker: "Sécurité médicamenteuse déterministe",
+        heroTitle: "Sachez si un médicament est sûr avant la prochaine prise.",
+        appTagline: "DDI checker vérifie les urgences, allergies, maladies chroniques, plantes et interactions en langage clair pour les patients et seniors.",
+        disclaimer: "⚠️ Démo éducative uniquement — ni diagnostic, ni ordonnance, ni garantie clinique.",
+        startPatientCheck: "Démarrer le contrôle",
+        previewEyebrow: "Aperçu des verdicts",
+        previewRedTitle: "ROUGE — Ne pas prendre",
+        previewRedDesc: "Conflit urgent ou allergie sévère",
+        previewOrangeTitle: "ORANGE — Demander conseil",
+        previewOrangeDesc: "Prudence rénale, posologique ou interaction",
+        previewWhiteTitle: "BLANC — Aucune alerte",
+        previewWhiteDesc: "À confirmer avec un pharmacien",
+        previewFoodTitle: "Aliments et boissons à éviter",
+        previewFoodDesc: "Signale alcool, pamplemousse, caféine ou produits laitiers.",
+        statMedicines: "Médicaments vérifiés",
+        statPowered: "Propulsé",
+        statLangs: "RTL prêt",
+        statDeterministic: "Déterministe",
+        loadingText: "Vérification des règles (100 médicaments) et DDInter...",
+        footerText: "© 2026 DDI checker | Assistant de sécurité médicamenteuse",
         back: "Retour",
         next: "Suivant",
-        reviewBtn: "Vérifier les réponses",
+        reviewAnswers: "Vérifier les réponses",
         dontKnow: "Je ne sais pas",
-        unknownValue: "Je ne sais pas",
-        notApplicableValue: "Non applicable",
-        loadingText: "Vérification...",
+        emergencyTitle: "1. Contrôle d'urgence",
+        emergencySub: "Sélectionnez tout signe d'alerte actuel. Un choix déclenche l'arrêt d'urgence immédiat.",
+        aboutTitle: "2. À propos de vous",
+        sexLabel: "Sexe",
+        male: "Homme",
+        female: "Femme",
+        ageLabel: "Âge",
+        weightLabel: "Poids (kg)",
+        pregnantLabel: "Grossesse ou allaitement",
+        pregYes: "Oui",
+        pregNo: "Non",
+        pregUnknown: "Inconnu",
+        bgTitle: "3. Antécédents médicaux",
+        conditionsLabel: "Maladies chroniques",
+        otherConditionsLabel: "Autres maladies (optionnel)",
+        pastHistoryLabel: "Maladies et chirurgies passées",
+        allergiesLabel: "Allergies",
+        otherAllergiesLabel: "Autres allergies (optionnel)",
+        allergyReactionsLabel: "Réaction / sévérité allergique",
+        currentMedsLabel: "Médicaments actuels",
+        herbsLabel: "Plantes et vitamines",
+        saveProfileLabel: "Enregistrer mon profil sur cet appareil (étapes 2–3)",
+        todayTitle: "4. Problème du jour",
+        symptomsLabel: "Symptômes",
+        durationLabel: "Durée des symptômes",
+        severityLabel: "Sévérité",
+        illnessLabel: "Nom de la maladie (si connu)",
+        doctorLabel: "Confirmé par un médecin",
+        medTitle: "5. Médicament cible",
+        medicineLabel: "Nom du médicament (requis)",
+        medicinePlaceholder: "Rechercher marque ou DCI (ex. : Doliprane, ibuprofène)",
+        doseLabel: "Dose sur la boîte",
+        recommendedLabel: "Recommandé par",
+        medicineRequiredMsg: "Veuillez saisir ou choisir un médicament avant de continuer.",
         summaryTitle: "Vérifiez vos réponses",
-        summarySub: "Veuillez vérifier vos informations avant de rechercher la substance active.",
+        summarySub: "Confirmez vos informations avant la recherche de substance active.",
         editAnswers: "Modifier",
         findIngredient: "Trouver la substance active",
         ingredientTitle: "Confirmer la substance active",
-        ingredientSubtitle: "Vérification de la correspondance dans les bases cliniques",
-        notRecognised: "not recognised",
-        checkWarnings: "Vérifier les alertes",
-        emergencyTitle: "Consultez les urgences immédiatement",
-        emergencyBody: "Appelez les services d'urgence ou rendez-vous aux urgences les plus proches. Ne prenez aucun médicament sans avis.",
-        startOver: "Recommencer",
-        anotherMedicine: "Vérifier un autre médicament",
-        resetAll: "Tout réinitialiser",
-        reasonsHeader: "Facteurs de risque détectés :",
-        whiteDisclaimer: "⚠️ Remarque : un résultat blanc signifie qu'aucune alerte spécifique n'a été détectée dans nos règles actuelles, sans garantir l'innocuité.",
-        internTitle: "Portail internes et spécialistes",
-        internTag: "Outils réservés aux tests et validations cliniques",
-        internCodeLabel: "Code d'accès",
-        internCodePlaceholder: "Entrez INTERN2026",
-        internLoginBtn: "Connexion",
-        internInvalidCode: "Code invalide. Utilisez INTERN2026 pour la démo.",
-        internSignedIn: "Connecté au portail internes et spécialistes.",
-        interactionHeading: "Vérificateur d'interactions (2+ médicaments)",
-        interactionDesc: "Analyse les contre-indications et conflits entre plusieurs médicaments.",
-        interactionLabel: "Médicaments (séparés par des virgules)",
-        interactionPlaceholder: "ex. : warfarine, ibuprofène, aspirine",
-        checkInteractionsBtn: "Vérifier les interactions",
-        enterTwoMeds: "Veuillez saisir au moins 2 médicaments séparés par des virgules.",
-        noClashes: "Aucun conflit trouvé.",
-        notRecognisedLabel: "Non reconnu",
-        notFullyCheckedLabel: "Vérification incomplète",
-        noteLabel: "Note",
+        ingredientSubtitle: "Correspondance marque / DCI vers la substance active",
         activeIngredient: "Substance active",
+        notRecognised: "not recognised",
         source: "Source",
         matchedFrom: "Correspondance",
-        noneSelected: "Aucun sélectionné",
+        checkWarnings: "Vérifier les alertes",
+        emergencyAlertTitle: "Consultez les urgences immédiatement",
+        emergencyAlertBody: "Appelez les urgences ou rendez-vous à l'hôpital le plus proche. Ne prenez aucun médicament sans avis.",
+        startOver: "Recommencer",
+        reasonsHeader: "Pourquoi ce résultat",
+        foodDrinkHeader: "Aliments et boissons à éviter",
+        guideHeader: "Guide IA en langage clair",
+        printSummary: "Imprimer / Enregistrer",
+        anotherMedicine: "Vérifier un autre médicament",
+        resetAll: "Tout réinitialiser",
+        whiteDisclaimer: "⚠️ Remarque : un résultat blanc signifie qu'aucune alerte spécifique n'a été détectée, sans garantir l'innocuité.",
+        internTitle: "Portail clinicien et interne",
+        portalTag: "Comparaison multi-médicaments via X-Pro-Key",
+        internCodeLabel: "Clé d'accès professionnelle (X-Pro-Key)",
+        internCodePlaceholder: "Entrez votre clé d'accès pro",
+        internLoginBtn: "Déverrouiller",
+        keyRequired: "Veuillez saisir votre clé d'accès professionnelle.",
+        authFailed: "Échec d'authentification (HTTP 401). Vérifiez X-Pro-Key.",
+        workspaceUnlocked: "Espace prêt. Ajoutez au moins 2 médicaments.",
+        interactionHeading: "Comparaison multi-médicaments (2+)",
+        proMedLabel: "Ajouter un médicament",
+        proMedPlaceholder: "ex. : warfarine, ibuprofène + aspirine",
+        addBtn: "Ajouter",
+        compareBtn: "Comparer les interactions",
+        clearListBtn: "Effacer",
+        needTwoMeds: "Ajoutez au moins 2 médicaments à comparer.",
+        compareFailed: "Impossible de terminer la comparaison. Vérifiez le serveur et X-Pro-Key.",
+        limitedRestrictionBanner: "Données de restriction limitées : certains médicaments ne figurent pas dans medicines.json. Les résultats DDInter sont affichés ci-dessous.",
+        noClashes: "Aucune interaction par paire signalée.",
+        counselingTitle: "Conseil patient — Aliments et boissons",
+        sourcesTitle: "Sources officielles (NHS / EMC)",
+        backendCheckFailedTitle: "ORANGE — Vérification de sécurité incomplète",
+        backendCheckFailedAction: "Ne considérez pas ceci comme sûr. Demandez conseil à un pharmacien ou médecin.",
+        backendCheckFailedReason: "Impossible de contacter le moteur de sécurité (/check).",
         levels: {
-            red: { badge: "RISQUE ÉLEVÉ", title: "ROUGE — Ne pas prendre / Alerte urgente", action: "Ne prenez pas ce médicament avant l'avis d'un médecin ou pharmacien." },
-            orange: { badge: "PRUDENCE", title: "ORANGE — Prudence / Demandez conseil", action: "Demandez l'avis d'un pharmacien ou d'un médecin avant la prise." },
-            white: { badge: "AUCUNE ALERTE", title: "BLANC — Aucune alerte spécifique trouvée", action: "Aucune alerte spécifique dans les règles actuelles ; vérifiez avec un pharmacien." }
+            red: { badge: "ROUGE", title: "ROUGE — Ne pas prendre", action: "Ne prenez pas ce médicament avant l'avis d'un médecin ou pharmacien." },
+            orange: { badge: "ORANGE", title: "ORANGE — Prudence", action: "Demandez l'avis d'un pharmacien ou d'un médecin avant la prise." },
+            white: { badge: "BLANC", title: "BLANC — Aucune alerte", action: "Aucune alerte dans les règles actuelles ; vérifiez avec un pharmacien." }
         }
     },
     ar: {
-        pageTitle: "DDI Checker | مساعد سلامة الأدوية",
-        badgeDemo: "عرض تجريبي للنادي الجامعي",
-        heroKicker: "مساعد السلامة السريرية",
-        heroTitle: "تحقق من سلامة الدواء قبل تناول الجرعة التالية",
-        heroPill1: "فرز من 5 خطوات وفحص الطوارئ",
-        heroPill2: "أدوية وأعشاب وشدة الحساسية",
-        heroPill3: "EN / FR / AR مع دعم RTL",
-        startQuestions: "ابدأ الأسئلة",
-        tagline: "رفيقك الذكي لسلامة الأدوية والتداخلات الدوائية",
-        disclaimer: "⚠️ عرض تجريبي لنادٍ جامعي فقط — ليس تشخيصاً طبياً ولا وصفة علاجية ولا ضماناً للسلامة.",
-        internBtn: "دخول المتدربين",
+        pageTitle: "DDI checker | مساعد سلامة الأدوية",
+        badgeDemo: "تجريبي",
+        backToPatient: "← العودة لوضع المريض",
+        internBtn: "بوابة الأطباء / المتدربين",
+        heroKicker: "سلامة دوائية حتمية",
+        heroTitle: "اعرف هل الدواء آمناً قبل تناول الجرعة التالية.",
+        appTagline: "يفحص DDI checker علامات الطوارئ والحساسية والأمراض المزمنة والأعشاب والتداخلات الدوائية بلغة واضحة للمرضى وكبار السن.",
+        disclaimer: "⚠️ عرض تعليمي وتجريبي فقط — ليس تشخيصاً طبياً ولا وصفة علاجية ولا ضماناً سريرياً.",
+        startPatientCheck: "ابدأ فحص المريض",
+        previewEyebrow: "معاينة النتائج",
+        previewRedTitle: "أحمر — لا تتناوله",
+        previewRedDesc: "تعارض عاجل أو حساسية شديدة",
+        previewOrangeTitle: "برتقالي — استشر الصيدلي",
+        previewOrangeDesc: "تنبيه للجرعة أو الكلى أو التداخل",
+        previewWhiteTitle: "أبيض — لا تنبيه بالقواعد",
+        previewWhiteDesc: "تأكد مع الصيدلي قبل الاستخدام",
+        previewFoodTitle: "تحذيرات الطعام والشراب",
+        previewFoodDesc: "ينبه تلقائياً لتعارض الكحول أو الجريب فروت أو الكافيين أو الألبان.",
+        statMedicines: "دواء موثق",
+        statPowered: "مدعوم بـ",
+        statLangs: "دعم RTL",
+        statDeterministic: "قواعد حتمية",
+        loadingText: "جارٍ فحص قواعد 100 دواء وقاعدة DDInter...",
+        footerText: "© 2026 DDI checker | مساعد سلامة الأدوية",
         back: "السابق",
         next: "التالي",
-        reviewBtn: "مراجعة الإجابات",
+        reviewAnswers: "مراجعة الإجابات",
         dontKnow: "لا أعرف",
-        unknownValue: "لا أعرف",
-        notApplicableValue: "غير منطبق",
-        loadingText: "جارٍ التحقق...",
+        emergencyTitle: "1. فحص الطوارئ",
+        emergencySub: "اختر أي علامة تحذير موجودة الآن. أي اختيار يوقف الفحص فوراً للتوجه للطوارئ.",
+        aboutTitle: "2. معلومات عنك",
+        sexLabel: "الجنس",
+        male: "ذكر",
+        female: "أنثى",
+        ageLabel: "العمر",
+        weightLabel: "الوزن (كغ)",
+        pregnantLabel: "الحمل أو الرضاعة",
+        pregYes: "نعم",
+        pregNo: "لا",
+        pregUnknown: "غير معروف",
+        bgTitle: "3. الخلفية الطبية",
+        conditionsLabel: "الأمراض المزمنة",
+        otherConditionsLabel: "أمراض أخرى (اختياري)",
+        pastHistoryLabel: "الأمراض والعمليات السابقة",
+        allergiesLabel: "الحساسيات",
+        otherAllergiesLabel: "حساسيات أخرى (اختياري)",
+        allergyReactionsLabel: "تفاعل الحساسية / شدتها",
+        currentMedsLabel: "الأدوية الحالية",
+        herbsLabel: "الأعشاب والفيتامينات",
+        saveProfileLabel: "حفظ ملفي على هذا الجهاز (الخطوتان 2–3)",
+        todayTitle: "4. مشكلة اليوم",
+        symptomsLabel: "الأعراض",
+        durationLabel: "مدة الأعراض",
+        severityLabel: "الشدة",
+        illnessLabel: "اسم المرض (إن وُجد)",
+        doctorLabel: "تأكيد الطبيب",
+        medTitle: "5. الدواء المستهدف",
+        medicineLabel: "اسم الدواء (مطلوب)",
+        medicinePlaceholder: "ابحث بالاسم التجاري أو العلمي (مثال: Doliprane, ibuprofen)",
+        doseLabel: "الجرعة على العلبة",
+        recommendedLabel: "الموصي به",
+        medicineRequiredMsg: "يرجى إدخال أو اختيار اسم الدواء قبل المتابعة.",
         summaryTitle: "مراجعة إجاباتك",
-        summarySub: "يرجى التأكد من بياناتك قبل البحث عن المادة الفعالة.",
+        summarySub: "تأكد من بياناتك قبل البحث عن المادة الفعالة.",
         editAnswers: "تعديل الإجابات",
         findIngredient: "البحث عن المادة الفعالة",
-        ingredientTitle: "تأكيد المادة الفعالة للدواء",
-        ingredientSubtitle: "التحقق من ربط الاسم التجاري بالمادة الفعالة من قواعد البيانات",
-        notRecognised: "not recognised",
-        checkWarnings: "فحص التحذيرات",
-        emergencyTitle: "اطلب الإسعاف فوراً",
-        emergencyBody: "يرجى الاتصال بالطوارئ أو التوجه إلى أقرب قسم إسعاف فوراً. لا تتناول أي دواء دون إشراف طبي.",
-        startOver: "البدء من جديد",
-        anotherMedicine: "فحص دواء آخر",
-        resetAll: "إعادة ضبط الكل",
-        reasonsHeader: "عوامل الخطر المرصودة:",
-        whiteDisclaimer: "⚠️ تنبيه: النتيجة البيضاء تعني عدم رصد تحذير محدد ضمن القواعد الحالية، ولكنها لا تعني ضمان أمان الدواء.",
-        internTitle: "بوابة المتدربين والمختصين الطبيين",
-        internTag: "أدوات مهنية مقيدة للاختبار والتحقق السريري",
-        internCodeLabel: "رمز الدخول",
-        internCodePlaceholder: "أدخل INTERN2026",
-        internLoginBtn: "تسجيل الدخول",
-        internInvalidCode: "رمز الدخول غير صحيح. استخدم INTERN2026 للعرض التجريبي.",
-        internSignedIn: "تم تسجيل الدخول إلى بوابة المتدربين والمختصين.",
-        interactionHeading: "فاحص التداخلات (دواءان أو أكثر)",
-        interactionDesc: "يحلل موانع الاستعمال والتداخلات بين عدة أدوية.",
-        interactionLabel: "الأدوية (مفصولة بفاصلة)",
-        interactionPlaceholder: "مثال: warfarin, ibuprofen, aspirin",
-        checkInteractionsBtn: "فحص التداخلات",
-        enterTwoMeds: "يرجى إدخال دواءين على الأقل مفصولين بفاصلة.",
-        noClashes: "لا توجد تداخلات مسجلة.",
-        notRecognisedLabel: "غير متعرّف عليه",
-        notFullyCheckedLabel: "لم يُفحص بالكامل",
-        noteLabel: "ملاحظة",
+        ingredientTitle: "تأكيد المادة الفعالة",
+        ingredientSubtitle: "ربط الاسم التجاري أو العلمي بالمادة الفعالة",
         activeIngredient: "المادة الفعالة",
+        notRecognised: "not recognised",
         source: "المصدر",
         matchedFrom: "مطابقة من",
-        noneSelected: "لم يتم اختيار شيء",
+        checkWarnings: "فحص التحذيرات",
+        emergencyAlertTitle: "اطلب الإسعاف فوراً",
+        emergencyAlertBody: "اتصل بالطوارئ أو توجه لأقرب قسم إسعاف فوراً. لا تتناول أي دواء دون وصفة.",
+        startOver: "البدء من جديد",
+        reasonsHeader: "سبب هذه النتيجة",
+        foodDrinkHeader: "أطعمة ومشروبات يُنصح بتجنبها",
+        guideHeader: "دليل الذكاء الاصطناعي بلغة مبسطة",
+        printSummary: "طباعة / حفظ الملخص",
+        anotherMedicine: "فحص دواء آخر",
+        resetAll: "إعادة ضبط الكل",
+        whiteDisclaimer: "⚠️ تنبيه: النتيجة البيضاء تعني عدم رصد تحذير محدد ضمن القواعد الحالية، ولا تعني ضمان الأمان.",
+        internTitle: "بوابة الأطباء والمتدربين",
+        portalTag: "مقارنة عدة أدوية عبر مصادقة X-Pro-Key",
+        internCodeLabel: "مفتاح الوصول المهني (X-Pro-Key)",
+        internCodePlaceholder: "أدخل مفتاح الوصول المهني",
+        internLoginBtn: "فتح مساحة العمل",
+        keyRequired: "يرجى إدخال مفتاح الوصول المهني.",
+        authFailed: "فشل التحقق (HTTP 401). تحقق من مفتاح X-Pro-Key.",
+        workspaceUnlocked: "مساحة العمل جاهزة. أضف دواءين على الأقل للمقارنة.",
+        interactionHeading: "مقارنة عدة أدوية (دواءان أو أكثر)",
+        proMedLabel: "إضافة دواء",
+        proMedPlaceholder: "مثال: warfarin, ibuprofen + aspirin",
+        addBtn: "إضافة",
+        compareBtn: "مقارنة التداخلات",
+        clearListBtn: "مسح القائمة",
+        needTwoMeds: "أضف دواءين على الأقل للمقارنة.",
+        compareFailed: "تعذر إتمام المقارنة. تحقق من الخادم ومفتاح X-Pro-Key.",
+        limitedRestrictionBanner: "بيانات قيود محدودة: بعض الأدوية غير موجودة في medicines.json. تُعرض نتائج DDInter أدناه.",
+        noClashes: "لا توجد تداخلات مسجلة بين الأزواج.",
+        counselingTitle: "إرشاد المريض — الطعام والشراب",
+        sourcesTitle: "المصادر الرسمية (NHS / EMC)",
+        backendCheckFailedTitle: "برتقالي — تعذر إتمام فحص السلامة",
+        backendCheckFailedAction: "لا تعتبر هذا أماناً مؤكداً. استشر صيدلياً أو طبيباً قبل تناول الدواء.",
+        backendCheckFailedReason: "تعذر الوصول إلى محرك السلامة (/check).",
         levels: {
-            red: { badge: "خطر مرتفع", title: "أحمر — لا تتناوله / تحذير عاجل", action: "لا تتناول هذا الدواء حتى يتحقق منه طبيب أو صيدلي." },
-            orange: { badge: "تنبيه", title: "برتقالي — حذر / استشر صيدلياً أو طبيباً", action: "استشر طبيباً أو صيدلياً قبل تناول هذا الدواء." },
-            white: { badge: "لا يوجد تحذير", title: "أبيض — لم يُرصد تحذير محدد", action: "لم يُرصد تحذير محدد في القواعد الحالية، تأكد مع الصيدلي." }
+            red: { badge: "أحمر", title: "أحمر — لا تتناوله", action: "لا تتناول هذا الدواء حتى يراجعه طبيب أو صيدلي." },
+            orange: { badge: "برتقالي", title: "برتقالي — حذر", action: "استشر صيدلياً أو طبيباً قبل تناول هذا الدواء." },
+            white: { badge: "أبيض", title: "أبيض — لا تنبيه", action: "لا يوجد تحذير محدد في القواعد الحالية؛ تأكد مع الصيدلي." }
         }
     }
 };
 
 const els = {
     languageSelect: document.getElementById("languageSelect"),
-    badgeDemo: document.querySelector(".badge-demo"),
-    heroKicker: document.getElementById("heroKicker"),
-    heroTitle: document.getElementById("heroTitle"),
-    heroPill1: document.getElementById("heroPill1"),
-    heroPill2: document.getElementById("heroPill2"),
-    heroPill3: document.getElementById("heroPill3"),
-    startQuestionsBtn: document.getElementById("startQuestionsBtn"),
-    startQuestionsText: document.getElementById("startQuestionsText"),
-    appTagline: document.getElementById("appTagline"),
-    disclaimerText: document.getElementById("disclaimerText"),
+    badgeDemo: document.getElementById("badgeDemo"),
+    backToPatientBtn: document.getElementById("backToPatientBtn"),
+    backToPatientText: document.getElementById("backToPatientText"),
     internBtnText: document.getElementById("internBtnText"),
     openInternModeBtn: document.getElementById("openInternModeBtn"),
-    progressStepper: document.getElementById("progressStepper"),
+    heroInternBtn: document.getElementById("heroInternBtn"),
+    heroInternText: document.getElementById("heroInternText"),
+    startPatientCheckBtn: document.getElementById("startPatientCheckBtn"),
+    startPatientCheckText: document.getElementById("startPatientCheckText"),
+
+    heroKicker: document.getElementById("heroKicker"),
+    heroTitle: document.getElementById("heroTitle"),
+    appTagline: document.getElementById("appTagline"),
+    disclaimerText: document.getElementById("disclaimerText"),
+    previewEyebrow: document.getElementById("previewEyebrow"),
+    previewRedTitle: document.getElementById("previewRedTitle"),
+    previewRedDesc: document.getElementById("previewRedDesc"),
+    previewOrangeTitle: document.getElementById("previewOrangeTitle"),
+    previewOrangeDesc: document.getElementById("previewOrangeDesc"),
+    previewWhiteTitle: document.getElementById("previewWhiteTitle"),
+    previewWhiteDesc: document.getElementById("previewWhiteDesc"),
+    previewFoodTitle: document.getElementById("previewFoodTitle"),
+    previewFoodDesc: document.getElementById("previewFoodDesc"),
+    statMedicines: document.getElementById("statMedicines"),
+    statPowered: document.getElementById("statPowered"),
+    statLangs: document.getElementById("statLangs"),
+    statDeterministic: document.getElementById("statDeterministic"),
 
     landingSection: document.getElementById("landingSection"),
+    progressStepper: document.getElementById("progressStepper"),
     wizardSection: document.getElementById("wizardSection"),
     stepContainer: document.getElementById("stepContainer"),
+    wizardValidationMsg: document.getElementById("wizardValidationMsg"),
     prevBtn: document.getElementById("prevBtn"),
     dontKnowBtn: document.getElementById("dontKnowBtn"),
     nextBtn: document.getElementById("nextBtn"),
@@ -435,6 +497,7 @@ const els = {
     summaryTitle: document.getElementById("summaryTitle"),
     summarySub: document.getElementById("summarySub"),
     summaryList: document.getElementById("summaryList"),
+    summaryErrorMsg: document.getElementById("summaryErrorMsg"),
     editAnswersBtn: document.getElementById("editAnswersBtn"),
     confirmMedicineBtn: document.getElementById("confirmMedicineBtn"),
 
@@ -442,58 +505,68 @@ const els = {
     ingredientTitle: document.getElementById("ingredientTitle"),
     ingredientSubtitle: document.getElementById("ingredientSubtitle"),
     ingredientDetails: document.getElementById("ingredientDetails"),
+    checkErrorMsg: document.getElementById("checkErrorMsg"),
     backToSummaryBtn: document.getElementById("backToSummaryBtn"),
     runWarningsBtn: document.getElementById("runWarningsBtn"),
 
     emergencySection: document.getElementById("emergencySection"),
     emergencyTitle: document.getElementById("emergencyTitle"),
     emergencyBody: document.getElementById("emergencyBody"),
+    emergencySelectedList: document.getElementById("emergencySelectedList"),
     emergencyRestartBtn: document.getElementById("emergencyRestartBtn"),
 
     resultSection: document.getElementById("resultSection"),
     resultCard: document.getElementById("resultCard"),
     resultBadge: document.getElementById("resultBadge"),
+    resultDurationBadge: document.getElementById("resultDurationBadge"),
     resultTitle: document.getElementById("resultTitle"),
     resultAction: document.getElementById("resultAction"),
     reasonsHeader: document.getElementById("reasonsHeader"),
     resultReasons: document.getElementById("resultReasons"),
+    foodDrinkCard: document.getElementById("foodDrinkCard"),
+    foodDrinkHeader: document.getElementById("foodDrinkHeader"),
+    resultFoodDrink: document.getElementById("resultFoodDrink"),
+    guideHeader: document.getElementById("guideHeader"),
     resultExplanation: document.getElementById("resultExplanation"),
     whiteDisclaimer: document.getElementById("whiteDisclaimer"),
+    printSummaryBtn: document.getElementById("printSummaryBtn"),
+    printSummaryText: document.getElementById("printSummaryText"),
     anotherMedicineBtn: document.getElementById("anotherMedicineBtn"),
     restartBtn: document.getElementById("restartBtn"),
 
     internSection: document.getElementById("internSection"),
     internTitle: document.getElementById("internTitle"),
-    portalTag: document.querySelector(".portal-tag"),
+    portalTag: document.getElementById("portalTag"),
     internCodeLabel: document.getElementById("internCodeLabel"),
     internCode: document.getElementById("internCode"),
     internLoginForm: document.getElementById("internLoginForm"),
     internLoginBtn: document.getElementById("internLoginBtn"),
     internLoginMessage: document.getElementById("internLoginMessage"),
     internWorkspace: document.getElementById("internWorkspace"),
-
     interactionHeading: document.getElementById("interactionHeading"),
-    interactionDesc: document.querySelector("#internWorkspace .intern-box:not(.optional-box) .box-desc"),
-    interactionLabel: document.getElementById("interactionLabel"),
-    interactionMeds: document.getElementById("interactionMeds"),
+    proMedLabel: document.getElementById("proMedLabel"),
+    proMedInput: document.getElementById("proMedInput"),
+    addProMedBtn: document.getElementById("addProMedBtn"),
+    proAutocompleteList: document.getElementById("proAutocompleteList"),
+    proSelectedChips: document.getElementById("proSelectedChips"),
     checkInteractionsBtn: document.getElementById("checkInteractionsBtn"),
+    clearProMedsBtn: document.getElementById("clearProMedsBtn"),
+    proRestrictionBanner: document.getElementById("proRestrictionBanner"),
     interactionResults: document.getElementById("interactionResults"),
+    proCounselingSection: document.getElementById("proCounselingSection"),
+    proSourcesSection: document.getElementById("proSourcesSection"),
 
-    leafletBox: document.querySelector(".optional-box")
+    loadingOverlay: document.getElementById("loadingOverlay"),
+    loadingText: document.getElementById("loadingText"),
+    footerText: document.getElementById("footerText")
 };
-
-function hideUnimplementedLeafletReview() {
-    if (els.leafletBox) {
-        els.leafletBox.hidden = true;
-    }
-}
 
 function t() {
     return uiText[state.language] || uiText.en;
 }
 
-function escapeHtml(value) {
-    return String(value ?? "")
+function escapeHtml(val) {
+    return String(val ?? "")
         .replace(/&/g, "&amp;")
         .replace(/</g, "&lt;")
         .replace(/>/g, "&gt;")
@@ -501,18 +574,171 @@ function escapeHtml(value) {
         .replace(/'/g, "&#039;");
 }
 
-function setSubmitting(active, buttonEl) {
+function setLoading(active, customMsg) {
     state.isSubmitting = active;
-    if (buttonEl) {
-        buttonEl.disabled = active;
-        if (active) {
-            buttonEl.dataset.prevText = buttonEl.textContent;
-            buttonEl.textContent = t().loadingText;
-        } else if (buttonEl.dataset.prevText) {
-            buttonEl.textContent = buttonEl.dataset.prevText;
-            delete buttonEl.dataset.prevText;
+    if (els.loadingOverlay) {
+        els.loadingOverlay.hidden = !active;
+        if (active && els.loadingText) {
+            els.loadingText.textContent = customMsg || t().loadingText;
         }
     }
+}
+
+function parseListArray(raw) {
+    if (!raw) return [];
+    const text = String(raw).trim();
+    if (!text) return [];
+    const lower = text.toLowerCase();
+    if (NONE_TOKENS.has(lower) || UNKNOWN_TOKENS.has(lower)) return [];
+    return text
+        .split(/[,،;\n]+/)
+        .map((s) => s.trim())
+        .filter((s) => s && !NONE_TOKENS.has(s.toLowerCase()) && !UNKNOWN_TOKENS.has(s.toLowerCase()));
+}
+
+function splitMultiDrugInput(raw) {
+    if (!raw) return [];
+    return String(raw)
+        .split(/(?:,|،|\+|\band\b|\bet\b|\bو\b)/i)
+        .map((s) => s.trim())
+        .filter(Boolean);
+}
+
+function isNoneOrEmpty(raw) {
+    if (!raw) return true;
+    const lower = String(raw).trim().toLowerCase();
+    return !lower || NONE_TOKENS.has(lower);
+}
+
+function getCombinedConditions() {
+    const chips = state.answers.conditionChips.filter((c) => c !== "None");
+    const extra = parseListArray(state.answers.otherConditions);
+    return Array.from(new Set([...chips, ...extra]));
+}
+
+function getCombinedAllergies() {
+    const chips = state.answers.allergyChips.filter((c) => c !== "None");
+    const extra = parseListArray(state.answers.otherAllergies);
+    return Array.from(new Set([...chips, ...extra]));
+}
+
+function saveProfileIfEnabled() {
+    if (!state.saveProfile) return;
+    try {
+        const profile = {
+            age: state.answers.age,
+            sex: state.answers.sex,
+            weight_kg: state.answers.weight_kg,
+            pregnant: state.answers.pregnant,
+            conditionChips: state.answers.conditionChips,
+            otherConditions: state.answers.otherConditions,
+            past_history: state.answers.past_history,
+            allergyChips: state.answers.allergyChips,
+            otherAllergies: state.answers.otherAllergies,
+            allergy_reactions: state.answers.allergy_reactions,
+            current_medicines_text: state.answers.current_medicines_text,
+            herbs_vitamins_text: state.answers.herbs_vitamins_text
+        };
+        localStorage.setItem(API_CONFIG.profileStorageKey, JSON.stringify(profile));
+    } catch {
+        // Ignore storage errors
+    }
+}
+
+function loadSavedProfile() {
+    try {
+        const raw = localStorage.getItem(API_CONFIG.profileStorageKey);
+        if (!raw) return;
+        const p = JSON.parse(raw);
+        Object.assign(state.answers, {
+            age: p.age ?? "",
+            sex: p.sex ?? "",
+            weight_kg: p.weight_kg ?? "",
+            pregnant: p.pregnant ?? "unknown",
+            conditionChips: Array.isArray(p.conditionChips) ? p.conditionChips : [],
+            otherConditions: p.otherConditions ?? "",
+            past_history: p.past_history ?? "",
+            allergyChips: Array.isArray(p.allergyChips) ? p.allergyChips : [],
+            otherAllergies: p.otherAllergies ?? "",
+            allergy_reactions: p.allergy_reactions ?? "",
+            current_medicines_text: p.current_medicines_text ?? "",
+            herbs_vitamins_text: p.herbs_vitamins_text ?? ""
+        });
+    } catch {
+        // Ignore malformed localStorage
+    }
+}
+
+async function fetchMedicinesCatalog() {
+    try {
+        const res = await fetch(`${API_CONFIG.baseUrl}${API_CONFIG.endpoints.medicines}`);
+        if (!res.ok) return;
+        const data = await res.json();
+        if (Array.isArray(data)) {
+            state.medicinesCatalog = data;
+        } else if (Array.isArray(data?.medicines)) {
+            state.medicinesCatalog = data.medicines;
+        }
+    } catch {
+        // Graceful offline degradation
+    }
+}
+
+function getAutocompleteMatches(query) {
+    const q = String(query || "").trim().toLowerCase();
+    if (!q || !state.medicinesCatalog.length) return [];
+    return state.medicinesCatalog
+        .map((item) => {
+            if (typeof item === "string") {
+                return { brand: item, generic: "" };
+            }
+            return {
+                brand: item.brand || item.name || item.medicine || item.generic || "",
+                generic: item.generic || item.active_ingredient || ""
+            };
+        })
+        .filter((m) => m.brand.toLowerCase().includes(q) || m.generic.toLowerCase().includes(q))
+        .slice(0, 8);
+}
+
+function bindAutocomplete(inputEl, dropdownEl, onSelect) {
+    if (!inputEl || !dropdownEl) return;
+
+    const renderList = () => {
+        const matches = getAutocompleteMatches(inputEl.value);
+        if (!matches.length) {
+            dropdownEl.hidden = true;
+            dropdownEl.innerHTML = "";
+            return;
+        }
+        dropdownEl.innerHTML = matches
+            .map((m) => `
+                <div class="autocomplete-item" data-value="${escapeHtml(m.brand || m.generic)}">
+                    <span>${escapeHtml(m.brand || m.generic)}</span>
+                    ${m.generic ? `<span class="autocomplete-generic">${escapeHtml(m.generic)}</span>` : ""}
+                </div>
+            `)
+            .join("");
+        dropdownEl.hidden = false;
+    };
+
+    inputEl.addEventListener("input", renderList);
+    inputEl.addEventListener("focus", renderList);
+
+    dropdownEl.addEventListener("click", (e) => {
+        const item = e.target.closest(".autocomplete-item");
+        if (!item) return;
+        const val = item.dataset.value || "";
+        inputEl.value = val;
+        dropdownEl.hidden = true;
+        if (onSelect) onSelect(val);
+    });
+
+    document.addEventListener("click", (e) => {
+        if (!e.target.closest(".autocomplete-host")) {
+            dropdownEl.hidden = true;
+        }
+    });
 }
 
 function applyLanguage(lang) {
@@ -524,15 +750,29 @@ function applyLanguage(lang) {
     const dict = t();
     document.title = dict.pageTitle;
     if (els.badgeDemo) els.badgeDemo.textContent = dict.badgeDemo;
+    if (els.backToPatientText) els.backToPatientText.textContent = dict.backToPatient;
+    if (els.internBtnText) els.internBtnText.textContent = dict.internBtn;
+    if (els.heroInternText) els.heroInternText.textContent = dict.internBtn;
     if (els.heroKicker) els.heroKicker.textContent = dict.heroKicker;
     if (els.heroTitle) els.heroTitle.textContent = dict.heroTitle;
-    if (els.heroPill1) els.heroPill1.textContent = dict.heroPill1;
-    if (els.heroPill2) els.heroPill2.textContent = dict.heroPill2;
-    if (els.heroPill3) els.heroPill3.textContent = dict.heroPill3;
-    if (els.startQuestionsText) els.startQuestionsText.textContent = dict.startQuestions;
-    if (els.appTagline) els.appTagline.textContent = dict.tagline;
+    if (els.appTagline) els.appTagline.textContent = dict.appTagline;
     if (els.disclaimerText) els.disclaimerText.textContent = dict.disclaimer;
-    if (els.internBtnText) els.internBtnText.textContent = dict.internBtn;
+    if (els.startPatientCheckText) els.startPatientCheckText.textContent = dict.startPatientCheck;
+
+    if (els.previewEyebrow) els.previewEyebrow.textContent = dict.previewEyebrow;
+    if (els.previewRedTitle) els.previewRedTitle.textContent = dict.previewRedTitle;
+    if (els.previewRedDesc) els.previewRedDesc.textContent = dict.previewRedDesc;
+    if (els.previewOrangeTitle) els.previewOrangeTitle.textContent = dict.previewOrangeTitle;
+    if (els.previewOrangeDesc) els.previewOrangeDesc.textContent = dict.previewOrangeDesc;
+    if (els.previewWhiteTitle) els.previewWhiteTitle.textContent = dict.previewWhiteTitle;
+    if (els.previewWhiteDesc) els.previewWhiteDesc.textContent = dict.previewWhiteDesc;
+    if (els.previewFoodTitle) els.previewFoodTitle.textContent = dict.previewFoodTitle;
+    if (els.previewFoodDesc) els.previewFoodDesc.textContent = dict.previewFoodDesc;
+
+    if (els.statMedicines) els.statMedicines.textContent = dict.statMedicines;
+    if (els.statPowered) els.statPowered.textContent = dict.statPowered;
+    if (els.statLangs) els.statLangs.textContent = dict.statLangs;
+    if (els.statDeterministic) els.statDeterministic.textContent = dict.statDeterministic;
 
     if (els.prevBtn) els.prevBtn.textContent = dict.back;
     if (els.dontKnowBtn) els.dontKnowBtn.textContent = dict.dontKnow;
@@ -547,39 +787,42 @@ function applyLanguage(lang) {
     if (els.backToSummaryBtn) els.backToSummaryBtn.textContent = dict.back;
     if (els.runWarningsBtn) els.runWarningsBtn.textContent = dict.checkWarnings;
 
-    if (els.emergencyTitle) els.emergencyTitle.textContent = dict.emergencyTitle;
-    if (els.emergencyBody) els.emergencyBody.textContent = dict.emergencyBody;
+    if (els.emergencyTitle) els.emergencyTitle.textContent = dict.emergencyAlertTitle;
+    if (els.emergencyBody) els.emergencyBody.textContent = dict.emergencyAlertBody;
     if (els.emergencyRestartBtn) els.emergencyRestartBtn.textContent = dict.startOver;
 
     if (els.reasonsHeader) els.reasonsHeader.textContent = dict.reasonsHeader;
-    if (els.whiteDisclaimer) els.whiteDisclaimer.textContent = dict.whiteDisclaimer;
+    if (els.foodDrinkHeader) els.foodDrinkHeader.textContent = dict.foodDrinkHeader;
+    if (els.guideHeader) els.guideHeader.textContent = dict.guideHeader;
+    if (els.printSummaryText) els.printSummaryText.textContent = dict.printSummary;
     if (els.anotherMedicineBtn) els.anotherMedicineBtn.textContent = dict.anotherMedicine;
     if (els.restartBtn) els.restartBtn.textContent = dict.resetAll;
+    if (els.whiteDisclaimer) els.whiteDisclaimer.textContent = dict.whiteDisclaimer;
 
     if (els.internTitle) els.internTitle.textContent = dict.internTitle;
-    if (els.portalTag) els.portalTag.textContent = dict.internTag;
+    if (els.portalTag) els.portalTag.textContent = dict.portalTag;
     if (els.internCodeLabel) els.internCodeLabel.textContent = dict.internCodeLabel;
     if (els.internCode) els.internCode.placeholder = dict.internCodePlaceholder;
     if (els.internLoginBtn) els.internLoginBtn.textContent = dict.internLoginBtn;
-
     if (els.interactionHeading) els.interactionHeading.textContent = dict.interactionHeading;
-    if (els.interactionDesc) els.interactionDesc.textContent = dict.interactionDesc;
-    if (els.interactionLabel) els.interactionLabel.textContent = dict.interactionLabel;
-    if (els.interactionMeds) els.interactionMeds.placeholder = dict.interactionPlaceholder;
-    if (els.checkInteractionsBtn) els.checkInteractionsBtn.textContent = dict.checkInteractionsBtn;
+    if (els.proMedLabel) els.proMedLabel.textContent = dict.proMedLabel;
+    if (els.proMedInput) els.proMedInput.placeholder = dict.proMedPlaceholder;
+    if (els.addProMedBtn) els.addProMedBtn.textContent = dict.addBtn;
+    if (els.checkInteractionsBtn) els.checkInteractionsBtn.textContent = dict.compareBtn;
+    if (els.clearProMedsBtn) els.clearProMedsBtn.textContent = dict.clearListBtn;
+    if (els.footerText) els.footerText.textContent = dict.footerText;
 
     document.querySelectorAll(".step-label").forEach((el) => {
-        const label = el.dataset[state.language];
-        if (label) el.textContent = label;
+        const val = el.dataset[state.language];
+        if (val) el.textContent = val;
     });
 
     updateStepper();
-
     if (!els.wizardSection.hidden) renderStep();
     if (!els.summarySection.hidden) renderSummary();
     if (!els.ingredientConfirmSection.hidden && state.resolvedMedicine) renderIngredientConfirm(state.resolvedMedicine);
     if (!els.resultSection.hidden && state.lastResult) renderResult(state.lastResult);
-    if (!els.internSection.hidden && state.lastClashesResponse) renderClashesResult(state.lastClashesResponse);
+    if (!els.internSection.hidden && state.lastProResponse) renderProResponse(state.lastProResponse);
 }
 
 function updateStepper() {
@@ -605,122 +848,205 @@ function showSection(sectionId) {
         "resultSection",
         "internSection"
     ].forEach((id) => {
-        const sec = document.getElementById(id);
-        if (sec) sec.hidden = id !== sectionId;
+        const el = document.getElementById(id);
+        if (el) el.hidden = id !== sectionId;
     });
 
     if (els.progressStepper) {
         els.progressStepper.hidden = sectionId !== "wizardSection";
     }
-}
-
-function syncConditionalFieldsInDom() {
-    const sexEl = document.getElementById("field_sex");
-    const pregnancyWrap = document.getElementById("wrap_pregnant");
-    if (sexEl && pregnancyWrap) {
-        const isFemale = sexEl.value === "female";
-        pregnancyWrap.hidden = !isFemale;
-        if (!isFemale) {
-            state.answers.pregnant = "";
-            const pregEl = document.getElementById("field_pregnant");
-            if (pregEl) pregEl.value = "";
-        }
-    }
-
-    const allergiesEl = document.getElementById("field_allergies");
-    const allergySeverityWrap = document.getElementById("wrap_allergySeverity");
-    if (allergiesEl && allergySeverityWrap) {
-        const active = hasActiveAllergies(allergiesEl.value);
-        allergySeverityWrap.hidden = !active;
-        if (!active) {
-            state.answers.allergySeverity = "";
-            const sevEl = document.getElementById("field_allergySeverity");
-            if (sevEl) sevEl.value = "";
-        }
+    if (els.backToPatientBtn) {
+        els.backToPatientBtn.hidden = sectionId !== "internSection";
     }
 }
 
 function renderStep() {
-    const stepCfg = stepsConfig[state.step];
     const dict = t();
     updateStepper();
+    if (els.wizardValidationMsg) {
+        els.wizardValidationMsg.hidden = true;
+        els.wizardValidationMsg.textContent = "";
+    }
 
-    let html = `<h2 class="section-title">${escapeHtml(stepCfg.title[state.language] || stepCfg.title.en)}</h2>`;
+    let html = "";
 
-    if (stepCfg.isEmergency) {
-        html += `<div class="form-group">`;
-        emergencyOptions.forEach((opt) => {
-            const checked = state.answers.emergency.includes(opt.key) ? "checked" : "";
-            const label = opt[state.language] || opt.en;
+    if (state.step === 0) {
+        html += `
+            <h2 class="section-title">${escapeHtml(dict.emergencyTitle)}</h2>
+            <p class="section-subtitle">${escapeHtml(dict.emergencySub)}</p>
+            <div class="emergency-grid">
+        `;
+        EMERGENCY_OPTIONS.forEach((opt) => {
+            const active = state.answers.emergency.includes(opt.key) ? "selected" : "";
             html += `
-                <label class="checkbox-label">
-                    <input type="checkbox" name="emergency" value="${escapeHtml(opt.key)}" ${checked}>
-                    <span>${escapeHtml(label)}</span>
-                </label>
+                <button type="button" class="emergency-card ${active}" data-emergency-key="${escapeHtml(opt.key)}">
+                    <span class="emergency-warn-icon" aria-hidden="true">${opt.icon}</span>
+                    <span>${escapeHtml(opt[state.language] || opt.en)}</span>
+                </button>
             `;
         });
         html += `</div>`;
-    } else {
-        stepCfg.fields.forEach((field) => {
-            const label = field.label[state.language] || field.label.en;
-            const val = state.answers[field.name] || "";
-            const isConditional = Boolean(field.conditionalOnFemale || field.conditionalOnAllergy);
-            const wrapClass = isConditional ? "form-group conditional-box" : "form-group";
+    } else if (state.step === 1) {
+        const isFemale = state.answers.sex === "female";
+        html += `
+            <h2 class="section-title">${escapeHtml(dict.aboutTitle)}</h2>
+            <div class="form-row-2">
+                <div class="form-group">
+                    <label for="ageInput">${escapeHtml(dict.ageLabel)}</label>
+                    <input type="number" id="ageInput" min="0" max="125" value="${escapeHtml(state.answers.age)}">
+                </div>
+                <div class="form-group">
+                    <label for="weightInput">${escapeHtml(dict.weightLabel)}</label>
+                    <input type="number" id="weightInput" min="1" max="350" step="0.1" value="${escapeHtml(state.answers.weight_kg)}">
+                </div>
+            </div>
+            <div class="form-group">
+                <label>${escapeHtml(dict.sexLabel)}</label>
+                <div class="segmented-group">
+                    <button type="button" class="seg-btn ${state.answers.sex === "male" ? "active" : ""}" data-sex="male">${escapeHtml(dict.male)}</button>
+                    <button type="button" class="seg-btn ${state.answers.sex === "female" ? "active" : ""}" data-sex="female">${escapeHtml(dict.female)}</button>
+                </div>
+            </div>
+            <div id="pregnancyBox" class="conditional-box" ${isFemale ? "" : "hidden"}>
+                <label>${escapeHtml(dict.pregnantLabel)}</label>
+                <div class="segmented-group">
+                    <button type="button" class="seg-btn ${state.answers.pregnant === "yes" ? "active" : ""}" data-preg="yes">${escapeHtml(dict.pregYes)}</button>
+                    <button type="button" class="seg-btn ${state.answers.pregnant === "no" ? "active" : ""}" data-preg="no">${escapeHtml(dict.pregNo)}</button>
+                    <button type="button" class="seg-btn ${state.answers.pregnant === "unknown" ? "active" : ""}" data-preg="unknown">${escapeHtml(dict.pregUnknown)}</button>
+                </div>
+            </div>
+        `;
+    } else if (state.step === 2) {
+        const showAllergyDetails = getCombinedAllergies().length > 0;
+        html += `
+            <h2 class="section-title">${escapeHtml(dict.bgTitle)}</h2>
+            <div class="form-group">
+                <label>${escapeHtml(dict.conditionsLabel)}</label>
+                <div class="chip-grid">
+                    ${CHRONIC_CHIPS.map((c) => {
+                        const sel = state.answers.conditionChips.includes(c.key) ? "selected" : "";
+                        return `<button type="button" class="chip-btn ${sel}" data-cond-chip="${escapeHtml(c.key)}">${escapeHtml(c[state.language] || c.en)}</button>`;
+                    }).join("")}
+                </div>
+                <label for="otherConditionsInput">${escapeHtml(dict.otherConditionsLabel)}</label>
+                <input type="text" id="otherConditionsInput" value="${escapeHtml(state.answers.otherConditions)}">
+            </div>
 
-            let shouldHide = false;
-            if (field.conditionalOnFemale) {
-                shouldHide = state.answers.sex !== "female";
-            }
-            if (field.conditionalOnAllergy) {
-                shouldHide = !hasActiveAllergies(state.answers.allergies);
-            }
+            <div class="form-group">
+                <label for="pastHistoryInput">${escapeHtml(dict.pastHistoryLabel)}</label>
+                <input type="text" id="pastHistoryInput" value="${escapeHtml(state.answers.past_history)}">
+            </div>
 
-            html += `<div id="wrap_${field.name}" class="${wrapClass}" ${shouldHide ? "hidden" : ""}>`;
-            html += `<label for="field_${field.name}">${escapeHtml(label)}</label>`;
+            <div class="form-group">
+                <label>${escapeHtml(dict.allergiesLabel)}</label>
+                <div class="chip-grid">
+                    ${ALLERGY_CHIPS.map((a) => {
+                        const sel = state.answers.allergyChips.includes(a.key) ? "selected" : "";
+                        return `<button type="button" class="chip-btn ${sel}" data-allergy-chip="${escapeHtml(a.key)}">${escapeHtml(a[state.language] || a.en)}</button>`;
+                    }).join("")}
+                </div>
+                <label for="otherAllergiesInput">${escapeHtml(dict.otherAllergiesLabel)}</label>
+                <input type="text" id="otherAllergiesInput" value="${escapeHtml(state.answers.otherAllergies)}">
+            </div>
 
-            if (field.type === "select") {
-                html += `<select id="field_${field.name}" name="${field.name}">`;
-                html += `<option value="">--</option>`;
-                field.options.forEach((optKey) => {
-                    const optText = optionLabels[optKey]?.[state.language] || optKey;
-                    const selected = val === optKey ? "selected" : "";
-                    html += `<option value="${escapeHtml(optKey)}" ${selected}>${escapeHtml(optText)}</option>`;
-                });
-                html += `</select>`;
-            } else {
-                const inputType = field.type === "number" ? "number" : "text";
-                const placeholder = field.placeholder?.[state.language] || field.placeholder?.en || "";
-                html += `<input id="field_${field.name}" name="${field.name}" type="${inputType}" value="${escapeHtml(val)}" placeholder="${escapeHtml(placeholder)}">`;
-            }
-            html += `</div>`;
-        });
+            <div id="allergyReactionBox" class="conditional-box" ${showAllergyDetails ? "" : "hidden"}>
+                <label for="allergyReactionsInput">${escapeHtml(dict.allergyReactionsLabel)}</label>
+                <input type="text" id="allergyReactionsInput" value="${escapeHtml(state.answers.allergy_reactions)}">
+            </div>
+
+            <div class="form-row-2">
+                <div class="form-group autocomplete-host">
+                    <label for="currentMedsInput">${escapeHtml(dict.currentMedsLabel)}</label>
+                    <input type="text" id="currentMedsInput" autocomplete="off" value="${escapeHtml(state.answers.current_medicines_text)}">
+                    <div id="currentMedsDropdown" class="autocomplete-dropdown" hidden></div>
+                </div>
+                <div class="form-group autocomplete-host">
+                    <label for="herbsInput">${escapeHtml(dict.herbsLabel)}</label>
+                    <input type="text" id="herbsInput" autocomplete="off" value="${escapeHtml(state.answers.herbs_vitamins_text)}">
+                    <div id="herbsDropdown" class="autocomplete-dropdown" hidden></div>
+                </div>
+            </div>
+
+            <div class="profile-toggle-row">
+                <label for="saveProfileToggle">
+                    <input type="checkbox" id="saveProfileToggle" ${state.saveProfile ? "checked" : ""}>
+                    <span>${escapeHtml(dict.saveProfileLabel)}</span>
+                </label>
+            </div>
+        `;
+    } else if (state.step === 3) {
+        const showDoctorConfirmed = !isNoneOrEmpty(state.answers.illness_name);
+        html += `
+            <h2 class="section-title">${escapeHtml(dict.todayTitle)}</h2>
+            <div class="form-group">
+                <label for="symptomsInput">${escapeHtml(dict.symptomsLabel)}</label>
+                <input type="text" id="symptomsInput" value="${escapeHtml(state.answers.symptoms)}">
+            </div>
+
+            <div class="form-group">
+                <label>${escapeHtml(dict.durationLabel)}</label>
+                <div class="segmented-group">
+                    ${DURATION_OPTIONS.map((d) => {
+                        const active = state.answers.symptom_duration === d.value ? "active" : "";
+                        return `<button type="button" class="seg-btn ${active}" data-duration="${escapeHtml(d.value)}">${escapeHtml(d[state.language] || d.en)}</button>`;
+                    }).join("")}
+                </div>
+            </div>
+
+            <div class="form-group">
+                <label>${escapeHtml(dict.severityLabel)}</label>
+                <div class="segmented-group">
+                    ${SEVERITY_OPTIONS.map((s) => {
+                        const active = state.answers.symptom_severity === s.value ? "active" : "";
+                        return `<button type="button" class="seg-btn ${active}" data-severity="${escapeHtml(s.value)}">${escapeHtml(s[state.language] || s.en)}</button>`;
+                    }).join("")}
+                </div>
+            </div>
+
+            <div class="form-group">
+                <label for="illnessNameInput">${escapeHtml(dict.illnessLabel)}</label>
+                <input type="text" id="illnessNameInput" value="${escapeHtml(state.answers.illness_name)}">
+            </div>
+
+            <div id="doctorConfirmedBox" class="conditional-box" ${showDoctorConfirmed ? "" : "hidden"}>
+                <label>${escapeHtml(dict.doctorLabel)}</label>
+                <div class="segmented-group">
+                    ${DOCTOR_CONFIRMED_OPTIONS.map((dc) => {
+                        const active = state.answers.doctor_confirmed === dc.value ? "active" : "";
+                        return `<button type="button" class="seg-btn ${active}" data-doc="${escapeHtml(dc.value)}">${escapeHtml(dc[state.language] || dc.en)}</button>`;
+                    }).join("")}
+                </div>
+            </div>
+        `;
+    } else if (state.step === 4) {
+        html += `
+            <h2 class="section-title">${escapeHtml(dict.medTitle)}</h2>
+            <div class="form-group autocomplete-host">
+                <label for="medicineInput">${escapeHtml(dict.medicineLabel)}</label>
+                <input type="text" id="medicineInput" autocomplete="off" placeholder="${escapeHtml(dict.medicinePlaceholder)}" value="${escapeHtml(state.answers.medicine)}">
+                <div id="medicineDropdown" class="autocomplete-dropdown" hidden></div>
+            </div>
+            <div class="form-row-2">
+                <div class="form-group">
+                    <label for="doseInput">${escapeHtml(dict.doseLabel)}</label>
+                    <input type="text" id="doseInput" value="${escapeHtml(state.answers.dose)}">
+                </div>
+                <div class="form-group">
+                    <label for="recommendedInput">${escapeHtml(dict.recommendedLabel)}</label>
+                    <input type="text" id="recommendedInput" value="${escapeHtml(state.answers.recommended_by)}">
+                </div>
+            </div>
+        `;
     }
 
     els.stepContainer.innerHTML = html;
-
-    const sexEl = document.getElementById("field_sex");
-    if (sexEl) {
-        sexEl.addEventListener("change", () => {
-            state.answers.sex = sexEl.value;
-            syncConditionalFieldsInDom();
-        });
-    }
-
-    const allergiesEl = document.getElementById("field_allergies");
-    if (allergiesEl) {
-        allergiesEl.addEventListener("input", () => {
-            state.answers.allergies = allergiesEl.value;
-            syncConditionalFieldsInDom();
-        });
-    }
+    wireStepInteractions();
 
     els.prevBtn.disabled = state.step === 0;
-    els.dontKnowBtn.hidden = Boolean(stepCfg.isEmergency);
-
-    const isLastStep = state.step === stepsConfig.length - 1;
-    const nextLabel = isLastStep ? dict.reviewBtn : dict.next;
+    els.dontKnowBtn.hidden = state.step === 0 || state.step === 4;
+    const label = state.step === 4 ? dict.reviewAnswers : dict.next;
     els.nextBtn.innerHTML = `
-        <span>${escapeHtml(nextLabel)}</span>
+        <span>${escapeHtml(label)}</span>
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" class="arrow-icon" aria-hidden="true">
             <line x1="5" y1="12" x2="19" y2="12" />
             <polyline points="12 5 19 12 12 19" />
@@ -728,150 +1054,333 @@ function renderStep() {
     `;
 }
 
-function collectCurrentStep() {
-    const stepCfg = stepsConfig[state.step];
-    if (stepCfg.isEmergency) {
-        const checked = Array.from(document.querySelectorAll('input[name="emergency"]:checked')).map((el) => el.value);
-        state.answers.emergency = checked;
-        return checked.length > 0;
-    }
-
-    stepCfg.fields.forEach((field) => {
-        const el = document.getElementById(`field_${field.name}`);
-        if (el) state.answers[field.name] = el.value.trim();
+function wireStepInteractions() {
+    // Emergency cards
+    els.stepContainer.querySelectorAll("[data-emergency-key]").forEach((btn) => {
+        btn.addEventListener("click", () => {
+            const key = btn.dataset.emergencyKey;
+            if (state.answers.emergency.includes(key)) {
+                state.answers.emergency = state.answers.emergency.filter((k) => k !== key);
+                btn.classList.remove("selected");
+            } else {
+                state.answers.emergency.push(key);
+                btn.classList.add("selected");
+                showEmergencyScreen();
+            }
+        });
     });
 
-    if (state.answers.sex !== "female") {
-        state.answers.pregnant = "";
-    }
-    if (!hasActiveAllergies(state.answers.allergies)) {
-        state.answers.allergySeverity = "";
-    }
+    // Sex segmented buttons
+    els.stepContainer.querySelectorAll("[data-sex]").forEach((btn) => {
+        btn.addEventListener("click", () => {
+            state.answers.sex = btn.dataset.sex;
+            if (state.answers.sex !== "female") state.answers.pregnant = "unknown";
+            els.stepContainer.querySelectorAll("[data-sex]").forEach((b) => b.classList.toggle("active", b === btn));
+            const pregBox = document.getElementById("pregnancyBox");
+            if (pregBox) pregBox.hidden = state.answers.sex !== "female";
+            saveProfileIfEnabled();
+        });
+    });
 
-    return false;
+    // Pregnancy segmented buttons
+    els.stepContainer.querySelectorAll("[data-preg]").forEach((btn) => {
+        btn.addEventListener("click", () => {
+            state.answers.pregnant = btn.dataset.preg;
+            els.stepContainer.querySelectorAll("[data-preg]").forEach((b) => b.classList.toggle("active", b === btn));
+            saveProfileIfEnabled();
+        });
+    });
+
+    // Age & weight
+    document.getElementById("ageInput")?.addEventListener("input", (e) => {
+        state.answers.age = e.target.value.trim();
+        saveProfileIfEnabled();
+    });
+    document.getElementById("weightInput")?.addEventListener("input", (e) => {
+        state.answers.weight_kg = e.target.value.trim();
+        saveProfileIfEnabled();
+    });
+
+    // Chronic condition chips
+    els.stepContainer.querySelectorAll("[data-cond-chip]").forEach((btn) => {
+        btn.addEventListener("click", () => {
+            const key = btn.dataset.condChip;
+            if (key === "None") {
+                state.answers.conditionChips = ["None"];
+            } else {
+                state.answers.conditionChips = state.answers.conditionChips.filter((c) => c !== "None");
+                if (state.answers.conditionChips.includes(key)) {
+                    state.answers.conditionChips = state.answers.conditionChips.filter((c) => c !== key);
+                } else {
+                    state.answers.conditionChips.push(key);
+                }
+            }
+            renderStep();
+            saveProfileIfEnabled();
+        });
+    });
+
+    // Allergy chips
+    els.stepContainer.querySelectorAll("[data-allergy-chip]").forEach((btn) => {
+        btn.addEventListener("click", () => {
+            const key = btn.dataset.allergyChip;
+            if (key === "None") {
+                state.answers.allergyChips = ["None"];
+                state.answers.allergy_reactions = "";
+            } else {
+                state.answers.allergyChips = state.answers.allergyChips.filter((a) => a !== "None");
+                if (state.answers.allergyChips.includes(key)) {
+                    state.answers.allergyChips = state.answers.allergyChips.filter((a) => a !== key);
+                } else {
+                    state.answers.allergyChips.push(key);
+                }
+            }
+            renderStep();
+            saveProfileIfEnabled();
+        });
+    });
+
+    const syncAllergyBox = () => {
+        const box = document.getElementById("allergyReactionBox");
+        const active = getCombinedAllergies().length > 0;
+        if (box) box.hidden = !active;
+        if (!active) state.answers.allergy_reactions = "";
+        saveProfileIfEnabled();
+    };
+
+    document.getElementById("otherConditionsInput")?.addEventListener("input", (e) => {
+        state.answers.otherConditions = e.target.value;
+        saveProfileIfEnabled();
+    });
+    document.getElementById("pastHistoryInput")?.addEventListener("input", (e) => {
+        state.answers.past_history = e.target.value;
+        saveProfileIfEnabled();
+    });
+    document.getElementById("otherAllergiesInput")?.addEventListener("input", (e) => {
+        state.answers.otherAllergies = e.target.value;
+        syncAllergyBox();
+    });
+    document.getElementById("allergyReactionsInput")?.addEventListener("input", (e) => {
+        state.answers.allergy_reactions = e.target.value;
+        saveProfileIfEnabled();
+    });
+    document.getElementById("currentMedsInput")?.addEventListener("input", (e) => {
+        state.answers.current_medicines_text = e.target.value;
+        saveProfileIfEnabled();
+    });
+    document.getElementById("herbsInput")?.addEventListener("input", (e) => {
+        state.answers.herbs_vitamins_text = e.target.value;
+        saveProfileIfEnabled();
+    });
+    document.getElementById("saveProfileToggle")?.addEventListener("change", (e) => {
+        state.saveProfile = e.target.checked;
+        if (state.saveProfile) saveProfileIfEnabled();
+        else localStorage.removeItem(API_CONFIG.profileStorageKey);
+    });
+
+    bindAutocomplete(
+        document.getElementById("currentMedsInput"),
+        document.getElementById("currentMedsDropdown"),
+        (val) => {
+            const cur = parseListArray(state.answers.current_medicines_text);
+            if (!cur.includes(val)) cur.push(val);
+            state.answers.current_medicines_text = cur.join(", ");
+            document.getElementById("currentMedsInput").value = state.answers.current_medicines_text;
+            saveProfileIfEnabled();
+        }
+    );
+
+    bindAutocomplete(
+        document.getElementById("herbsInput"),
+        document.getElementById("herbsDropdown"),
+        (val) => {
+            const cur = parseListArray(state.answers.herbs_vitamins_text);
+            if (!cur.includes(val)) cur.push(val);
+            state.answers.herbs_vitamins_text = cur.join(", ");
+            document.getElementById("herbsInput").value = state.answers.herbs_vitamins_text;
+            saveProfileIfEnabled();
+        }
+    );
+
+    // Step 4 controls
+    document.getElementById("symptomsInput")?.addEventListener("input", (e) => {
+        state.answers.symptoms = e.target.value;
+    });
+    els.stepContainer.querySelectorAll("[data-duration]").forEach((btn) => {
+        btn.addEventListener("click", () => {
+            state.answers.symptom_duration = btn.dataset.duration;
+            els.stepContainer.querySelectorAll("[data-duration]").forEach((b) => b.classList.toggle("active", b === btn));
+        });
+    });
+    els.stepContainer.querySelectorAll("[data-severity]").forEach((btn) => {
+        btn.addEventListener("click", () => {
+            state.answers.symptom_severity = btn.dataset.severity;
+            els.stepContainer.querySelectorAll("[data-severity]").forEach((b) => b.classList.toggle("active", b === btn));
+        });
+    });
+    document.getElementById("illnessNameInput")?.addEventListener("input", (e) => {
+        state.answers.illness_name = e.target.value;
+        const hideDoc = isNoneOrEmpty(state.answers.illness_name);
+        const docBox = document.getElementById("doctorConfirmedBox");
+        if (docBox) docBox.hidden = hideDoc;
+        if (hideDoc) state.answers.doctor_confirmed = "unknown";
+    });
+    els.stepContainer.querySelectorAll("[data-doc]").forEach((btn) => {
+        btn.addEventListener("click", () => {
+            state.answers.doctor_confirmed = btn.dataset.doc;
+            els.stepContainer.querySelectorAll("[data-doc]").forEach((b) => b.classList.toggle("active", b === btn));
+        });
+    });
+
+    // Step 5 controls
+    const medInput = document.getElementById("medicineInput");
+    medInput?.addEventListener("input", (e) => {
+        state.answers.medicine = e.target.value;
+        if (els.wizardValidationMsg) els.wizardValidationMsg.hidden = true;
+    });
+    bindAutocomplete(medInput, document.getElementById("medicineDropdown"), (val) => {
+        state.answers.medicine = val;
+        if (els.wizardValidationMsg) els.wizardValidationMsg.hidden = true;
+    });
+    document.getElementById("doseInput")?.addEventListener("input", (e) => {
+        state.answers.dose = e.target.value;
+    });
+    document.getElementById("recommendedInput")?.addEventListener("input", (e) => {
+        state.answers.recommended_by = e.target.value;
+    });
 }
 
-function fillUnknownInCurrentStep() {
-    const stepCfg = stepsConfig[state.step];
-    if (stepCfg.isEmergency) return;
+function showEmergencyScreen() {
     const dict = t();
-
-    stepCfg.fields.forEach((field) => {
-        const wrap = document.getElementById(`wrap_${field.name}`);
-        if (wrap && wrap.hidden) return;
-        const el = document.getElementById(`field_${field.name}`);
-        if (!el) return;
-
-        if (field.name === "sex") return;
-
-        if (field.type === "select") {
-            if (!el.value) {
-                el.value = "unknown";
-                state.answers[field.name] = "unknown";
-            }
-        } else if (!el.value.trim()) {
-            el.value = dict.unknownValue;
-            state.answers[field.name] = dict.unknownValue;
-        }
-    });
-
-    syncConditionalFieldsInDom();
+    if (els.emergencySelectedList) {
+        els.emergencySelectedList.innerHTML = state.answers.emergency
+            .map((k) => {
+                const opt = EMERGENCY_OPTIONS.find((o) => o.key === k);
+                return `<span class="emergency-tag">${escapeHtml(opt?.[state.language] || opt?.en || k)}</span>`;
+            })
+            .join("");
+    }
+    showSection("emergencySection");
 }
 
 function renderSummary() {
     const dict = t();
-    const emergencyText = state.answers.emergency.length
-        ? state.answers.emergency
-            .map((k) => emergencyOptions.find((o) => o.key === k)?.[state.language] || k)
-            .join(", ")
-        : dict.noneSelected;
+    const conds = getCombinedConditions();
+    const allergies = getCombinedAllergies();
+    const meds = parseListArray(state.answers.current_medicines_text);
+    const herbs = parseListArray(state.answers.herbs_vitamins_text);
 
-    let html = `
-        <div class="summary-row">
-            <span class="summary-key">${escapeHtml(stepsConfig[0].title[state.language] || "Emergency")}</span>
-            <span class="summary-val">${escapeHtml(emergencyText)}</span>
-        </div>
-    `;
+    const rows = [
+        [dict.ageLabel, state.answers.age || "-"],
+        [dict.sexLabel, state.answers.sex || "-"],
+        [dict.weightLabel, state.answers.weight_kg || "-"],
+        ...(state.answers.sex === "female" ? [[dict.pregnantLabel, state.answers.pregnant || "unknown"]] : []),
+        [dict.conditionsLabel, conds.length ? conds.join(", ") : "-"],
+        [dict.allergiesLabel, allergies.length ? allergies.join(", ") : "-"],
+        ...(allergies.length ? [[dict.allergyReactionsLabel, state.answers.allergy_reactions || "-"]] : []),
+        [dict.currentMedsLabel, meds.length ? meds.join(", ") : "-"],
+        [dict.herbsLabel, herbs.length ? herbs.join(", ") : "-"],
+        [dict.symptomsLabel, state.answers.symptoms || "-"],
+        [dict.durationLabel, state.answers.symptom_duration || "-"],
+        [dict.severityLabel, state.answers.symptom_severity || "-"],
+        [dict.illnessLabel, state.answers.illness_name || "-"],
+        ...(!isNoneOrEmpty(state.answers.illness_name) ? [[dict.doctorLabel, state.answers.doctor_confirmed || "unknown"]] : []),
+        [dict.medicineLabel, state.answers.medicine || "-"],
+        [dict.doseLabel, state.answers.dose || "-"],
+        [dict.recommendedLabel, state.answers.recommended_by || "-"]
+    ];
 
-    Object.keys(fieldLabels).forEach((key) => {
-        if (key === "pregnant" && state.answers.sex !== "female") return;
-        if (key === "allergySeverity" && !hasActiveAllergies(state.answers.allergies)) return;
-
-        const label = fieldLabels[key][state.language] || key;
-        const rawVal = state.answers[key];
-        const val = optionLabels[rawVal]?.[state.language] || rawVal || dict.unknownValue;
-        html += `
-            <div class="summary-row">
-                <span class="summary-key">${escapeHtml(label)}</span>
-                <span class="summary-val">${escapeHtml(val)}</span>
-            </div>
-        `;
-    });
-
-    els.summaryList.innerHTML = html;
+    els.summaryList.innerHTML = rows
+        .map(([k, v]) => `<div class="summary-row"><span class="summary-key">${escapeHtml(k)}</span><span class="summary-val">${escapeHtml(v)}</span></div>`)
+        .join("");
 }
 
-async function apiPost(endpoint, payload) {
-    const url = `${API_CONFIG.baseUrl}${endpoint}`;
-    const res = await fetch(url, {
+async function apiPost(endpoint, payload, extraHeaders = {}) {
+    const res = await fetch(`${API_CONFIG.baseUrl}${endpoint}`, {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: {
+            "Content-Type": "application/json",
+            ...extraHeaders
+        },
         body: JSON.stringify(payload)
     });
-    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    if (!res.ok) {
+        const err = new Error(`HTTP ${res.status}`);
+        err.status = res.status;
+        throw err;
+    }
     return res.json();
 }
 
 function renderIngredientConfirm(data) {
     const dict = t();
     const ingredient = data?.active_ingredient ? String(data.active_ingredient).trim() : "";
-    const isRecognised = ingredient.length > 0 && ingredient.toLowerCase() !== "unknown";
+    const recognized = ingredient.length > 0 && ingredient.toLowerCase() !== "unknown";
 
     els.ingredientDetails.innerHTML = `
-        <div><strong>${escapeHtml(dict.activeIngredient)}:</strong> ${escapeHtml(isRecognised ? ingredient : dict.notRecognised)}</div>
+        <div><strong>${escapeHtml(dict.activeIngredient)}:</strong> ${escapeHtml(recognized ? ingredient : dict.notRecognised)}</div>
         <div><strong>${escapeHtml(dict.source)}:</strong> ${escapeHtml(data?.source || "-")}</div>
         <div><strong>${escapeHtml(dict.matchedFrom)}:</strong> ${escapeHtml(data?.matched_from || state.answers.medicine || "-")}</div>
     `;
 }
 
 function buildCheckPayload() {
-    const rawIngredient = state.resolvedMedicine?.active_ingredient || null;
-    const symptomSeverity = parseScalarField(state.answers.severity);
-    const allergySeverity = hasActiveAllergies(state.answers.allergies)
-        ? parseScalarField(state.answers.allergySeverity)
-        : null;
+    const ageNum = state.answers.age !== "" ? Number(state.answers.age) : null;
+    const weightNum = state.answers.weight_kg !== "" ? Number(state.answers.weight_kg) : null;
+    const allergies = getCombinedAllergies();
 
     return {
+        medicine: state.answers.medicine.trim(),
+        active_ingredient: state.resolvedMedicine?.active_ingredient || null,
         emergency: state.answers.emergency,
-        age: parseScalarField(state.answers.age),
-        sex: parseScalarField(state.answers.sex),
-        weight: parseScalarField(state.answers.weight),
-        pregnant: parsePregnancyPayload(state.answers.pregnant),
-        conditions: parseListField(state.answers.conditions),
-        past_illnesses: parseListField(state.answers.pastIllnesses),
-        allergies: parseListField(state.answers.allergies),
-        allergy_severity: allergySeverity,
-        current_medicines: buildCurrentMedicinesPayload(),
-        symptoms: parseScalarField(state.answers.symptoms),
-        symptom_start: parseScalarField(state.answers.symptomStart),
-        severity: symptomSeverity ?? allergySeverity,
-        illness_name: parseScalarField(state.answers.illnessName),
-        doctor_confirmed: parseScalarField(state.answers.doctorConfirmed),
-        medicine: parseScalarField(state.answers.medicine),
-        active_ingredient: rawIngredient,
-        dose: parseScalarField(state.answers.dose),
-        recommended_by: parseScalarField(state.answers.recommendedBy),
+        age: Number.isFinite(ageNum) ? ageNum : null,
+        sex: state.answers.sex || null,
+        weight_kg: Number.isFinite(weightNum) ? weightNum : null,
+        pregnant: state.answers.sex === "female" ? (state.answers.pregnant || "unknown") : "unknown",
+        conditions: getCombinedConditions(),
+        past_history: state.answers.past_history.trim(),
+        allergies,
+        allergy_reactions: allergies.length ? state.answers.allergy_reactions.trim() : "",
+        current_medicines: parseListArray(state.answers.current_medicines_text),
+        herbs_vitamins: parseListArray(state.answers.herbs_vitamins_text),
+        symptoms: state.answers.symptoms.trim(),
+        symptom_duration: state.answers.symptom_duration || "",
+        symptom_severity: state.answers.symptom_severity || "",
+        illness_name: state.answers.illness_name.trim(),
+        doctor_confirmed: !isNoneOrEmpty(state.answers.illness_name) ? (state.answers.doctor_confirmed || "unknown") : "unknown",
+        dose: state.answers.dose.trim() || null,
+        recommended_by: state.answers.recommended_by.trim() || null,
         language: state.language
     };
 }
 
+function formatGuideHtml(explanation) {
+    if (!explanation) return "";
+    const text = String(explanation);
+    const sections = [
+        "WHAT CAN HAPPEN",
+        "WHAT TO DO",
+        "CALL A DOCTOR IF YOU HAVE"
+    ];
+    const hasMarkers = sections.some((s) => text.toUpperCase().includes(s));
+    if (!hasMarkers) {
+        return `<p>${escapeHtml(text)}</p>`;
+    }
+    let formatted = text;
+    sections.forEach((marker) => {
+        const re = new RegExp(`(${marker}:?)`, "gi");
+        formatted = formatted.replace(re, `</div><div class="guide-section"><strong>$1</strong>`);
+    });
+    formatted = formatted.replace(/^<\/div>/, "") + "</div>";
+    return formatted.replace(/\n/g, "<br>");
+}
+
 function renderResult(result) {
     const dict = t();
-    const level = ["red", "orange", "white"].includes((result.level || "").toLowerCase())
-        ? result.level.toLowerCase()
-        : "white";
-
+    const rawLevel = String(result?.level || "").toLowerCase();
+    const level = ["red", "orange", "white"].includes(rawLevel) ? rawLevel : "orange";
     const cfg = dict.levels[level];
+
     state.lastResult = { ...result, level };
 
     els.resultCard.className = `result-card level-${level}`;
@@ -879,74 +1388,188 @@ function renderResult(result) {
     els.resultTitle.textContent = result.title || cfg.title;
     els.resultAction.textContent = result.action || cfg.action;
 
-    const reasons = Array.isArray(result.reasons) && result.reasons.length
-        ? result.reasons
-        : [cfg.action];
+    if (els.resultDurationBadge) {
+        const dur = result.symptom_duration || state.answers.symptom_duration;
+        if (dur) {
+            els.resultDurationBadge.textContent = dur;
+            els.resultDurationBadge.hidden = false;
+        } else {
+            els.resultDurationBadge.hidden = true;
+        }
+    }
+
+    const reasons = Array.isArray(result.reasons) && result.reasons.length ? result.reasons : [cfg.action];
     els.resultReasons.innerHTML = reasons.map((r) => `<li>${escapeHtml(r)}</li>`).join("");
-    els.resultExplanation.textContent = result.explanation || "";
-    els.whiteDisclaimer.hidden = level !== "white";
+
+    const foodDrink = Array.isArray(result.food_drink)
+        ? result.food_drink
+        : (result.food_drink ? [String(result.food_drink)] : []);
+
+    if (els.foodDrinkCard && els.resultFoodDrink) {
+        if (foodDrink.length > 0) {
+            els.resultFoodDrink.innerHTML = foodDrink.map((item) => `<li>${escapeHtml(item)}</li>`).join("");
+            els.foodDrinkCard.hidden = false;
+        } else {
+            els.foodDrinkCard.hidden = true;
+        }
+    }
+
+    els.resultExplanation.innerHTML = formatGuideHtml(result.explanation || "");
+    if (els.whiteDisclaimer) {
+        els.whiteDisclaimer.hidden = level !== "white";
+    }
 
     showSection("resultSection");
 }
 
-function renderClashesResult(data) {
+// Pro / Intern Portal
+function renderProChips() {
+    if (!els.proSelectedChips) return;
+    els.proSelectedChips.innerHTML = state.proMeds
+        .map((med, idx) => `
+            <span class="selected-chip">
+                ${escapeHtml(med)}
+                <button type="button" data-remove-pro="${idx}" aria-label="Remove ${escapeHtml(med)}">&times;</button>
+            </span>
+        `)
+        .join("");
+
+    els.proSelectedChips.querySelectorAll("[data-remove-pro]").forEach((btn) => {
+        btn.addEventListener("click", () => {
+            const idx = Number(btn.dataset.removePro);
+            state.proMeds.splice(idx, 1);
+            renderProChips();
+        });
+    });
+}
+
+function addProMedicinesFromInput() {
+    const parts = splitMultiDrugInput(els.proMedInput?.value || "");
+    if (!parts.length) return;
+    parts.forEach((p) => {
+        if (!state.proMeds.some((m) => m.toLowerCase() === p.toLowerCase())) {
+            state.proMeds.push(p);
+        }
+    });
+    els.proMedInput.value = "";
+    renderProChips();
+}
+
+function getPairSeverityClass(severity) {
+    const s = String(severity || "").toLowerCase();
+    if (s.includes("avoid") || s.includes("major") || s.includes("high") || s.includes("red")) {
+        return "pair-red";
+    }
+    if (s.includes("careful") || s.includes("moderate") || s.includes("orange")) {
+        return "pair-orange";
+    }
+    return "pair-slate";
+}
+
+function renderProResponse(data) {
     const dict = t();
-    const clashes = Array.isArray(data?.clashes) ? data.clashes : [];
-    const notRecognised = Array.isArray(data?.not_recognised) ? data.not_recognised : [];
-    const notFullyChecked = Boolean(data?.not_fully_checked);
-    const note = data?.note || "";
+    state.lastProResponse = data;
 
-    let html = "";
+    const missing = Array.isArray(data?.not_in_medicines_json) ? data.not_in_medicines_json : [];
+    if (els.proRestrictionBanner) {
+        if (missing.length > 0) {
+            els.proRestrictionBanner.textContent = `${dict.limitedRestrictionBanner} (${missing.join(", ")})`;
+            els.proRestrictionBanner.hidden = false;
+        } else {
+            els.proRestrictionBanner.hidden = true;
+        }
+    }
 
-    if (clashes.length > 0) {
-        html += clashes
-            .map((c) => {
-                const a = escapeHtml(c.a ?? "");
-                const b = escapeHtml(c.b ?? "");
-                const level = escapeHtml(c.level ?? "");
-                const why = escapeHtml(c.why ?? "");
-                const source = escapeHtml(c.source ?? "");
+    const pairs = Array.isArray(data?.interactions)
+        ? data.interactions
+        : (Array.isArray(data?.clashes) ? data.clashes : []);
+
+    if (!pairs.length) {
+        els.interactionResults.innerHTML = `<div class="pair-card pair-slate">${escapeHtml(dict.noClashes)}</div>`;
+    } else {
+        els.interactionResults.innerHTML = pairs
+            .map((p) => {
+                const a = escapeHtml(p.a ?? p.drug_a ?? "");
+                const b = escapeHtml(p.b ?? p.drug_b ?? "");
+                const sev = p.severity || p.level || "";
+                const cls = getPairSeverityClass(sev);
+                const desc = escapeHtml(p.description || p.why || "");
                 return `
-                    <div class="quote-item">
-                        <div><strong>${a} + ${b}</strong>${level ? ` — <span>[${level}]</span>` : ""}</div>
-                        ${why ? `<div>${why}</div>` : ""}
-                        ${source ? `<div><small>${escapeHtml(dict.source)}: ${source}</small></div>` : ""}
+                    <div class="pair-card ${cls}">
+                        <div><strong>${a} + ${b}</strong>${sev ? ` — <span>${escapeHtml(sev)}</span>` : ""}</div>
+                        ${desc ? `<div style="margin-top:4px;">${desc}</div>` : ""}
                     </div>
                 `;
             })
             .join("");
-    } else {
-        html += `<div class="quote-item">${escapeHtml(dict.noClashes)}</div>`;
     }
 
-    if (notRecognised.length > 0) {
-        html += `<div class="quote-item"><strong>${escapeHtml(dict.notRecognisedLabel)}:</strong> ${escapeHtml(notRecognised.join(", "))}</div>`;
+    const counseling = Array.isArray(data?.food_drink_counseling)
+        ? data.food_drink_counseling
+        : (Array.isArray(data?.food_drink) ? data.food_drink : []);
+
+    if (els.proCounselingSection) {
+        if (counseling.length > 0) {
+            els.proCounselingSection.innerHTML = `
+                <strong>${escapeHtml(dict.counselingTitle)}</strong>
+                <ul class="reasons-list" style="margin-top:6px;">
+                    ${counseling.map((c) => `<li>${escapeHtml(c)}</li>`).join("")}
+                </ul>
+            `;
+            els.proCounselingSection.hidden = false;
+        } else {
+            els.proCounselingSection.hidden = true;
+        }
     }
 
-    if (notFullyChecked) {
-        html += `<div class="quote-item"><strong>⚠️ ${escapeHtml(dict.notFullyCheckedLabel)}</strong></div>`;
+    const sources = Array.isArray(data?.sources) ? data.sources : [];
+    if (els.proSourcesSection) {
+        if (sources.length > 0) {
+            const links = sources
+                .map((src) => {
+                    if (typeof src === "string") {
+                        return `<a href="${escapeHtml(src)}" target="_blank" rel="noopener noreferrer">${escapeHtml(src)}</a>`;
+                    }
+                    const url = src.url || "#";
+                    const label = src.name || src.title || url;
+                    return `<a href="${escapeHtml(url)}" target="_blank" rel="noopener noreferrer">${escapeHtml(label)}</a>`;
+                })
+                .join("");
+            els.proSourcesSection.innerHTML = `<strong>${escapeHtml(dict.sourcesTitle)}:</strong> ${links}`;
+            els.proSourcesSection.hidden = false;
+        } else {
+            els.proSourcesSection.hidden = true;
+        }
     }
-
-    if (note) {
-        html += `<div class="quote-item"><strong>${escapeHtml(dict.noteLabel)}:</strong> ${escapeHtml(note)}</div>`;
-    }
-
-    els.interactionResults.innerHTML = html;
 }
 
-// Event Listeners
+// Navigation & Event Listeners
 els.languageSelect?.addEventListener("change", (e) => applyLanguage(e.target.value));
 
-els.startQuestionsBtn?.addEventListener("click", () => {
+els.startPatientCheckBtn?.addEventListener("click", () => {
     state.step = 0;
     state.returnToMedicineAfterEmergency = false;
     showSection("wizardSection");
     renderStep();
 });
 
+const openProPortal = () => {
+    showSection("internSection");
+    els.internWorkspace.hidden = !state.proAuthenticated;
+};
+
+els.openInternModeBtn?.addEventListener("click", openProPortal);
+els.heroInternBtn?.addEventListener("click", openProPortal);
+
+els.backToPatientBtn?.addEventListener("click", () => {
+    if (state.lastResult) {
+        showSection("resultSection");
+    } else {
+        showSection("landingSection");
+    }
+});
+
 els.prevBtn?.addEventListener("click", () => {
-    if (state.isSubmitting) return;
-    collectCurrentStep();
     if (state.step > 0) {
         state.step -= 1;
         renderStep();
@@ -954,33 +1577,56 @@ els.prevBtn?.addEventListener("click", () => {
 });
 
 els.dontKnowBtn?.addEventListener("click", () => {
-    if (state.isSubmitting) return;
-    fillUnknownInCurrentStep();
+    if (state.step === 1) {
+        if (!state.answers.age) state.answers.age = "";
+        if (!state.answers.weight_kg) state.answers.weight_kg = "";
+        if (state.answers.sex === "female") state.answers.pregnant = "unknown";
+    } else if (state.step === 2) {
+        if (!state.answers.past_history) state.answers.past_history = "unknown";
+        if (getCombinedAllergies().length && !state.answers.allergy_reactions) {
+            state.answers.allergy_reactions = "unknown";
+        }
+    } else if (state.step === 3) {
+        if (!state.answers.symptoms) state.answers.symptoms = "unknown";
+        if (!state.answers.symptom_duration) state.answers.symptom_duration = "unknown";
+        if (!state.answers.symptom_severity) state.answers.symptom_severity = "unknown";
+        if (!isNoneOrEmpty(state.answers.illness_name)) state.answers.doctor_confirmed = "unknown";
+    }
+    renderStep();
 });
 
 els.nextBtn?.addEventListener("click", () => {
-    if (state.isSubmitting) return;
-    const hasEmergency = collectCurrentStep();
-    if (hasEmergency) {
-        state.returnToMedicineAfterEmergency = false;
-        showSection("emergencySection");
+    const dict = t();
+    if (state.step === 0 && state.answers.emergency.length > 0) {
+        showEmergencyScreen();
+        return;
+    }
+
+    if (state.step === 4) {
+        const medVal = (document.getElementById("medicineInput")?.value || state.answers.medicine || "").trim();
+        state.answers.medicine = medVal;
+        if (!medVal) {
+            if (els.wizardValidationMsg) {
+                els.wizardValidationMsg.textContent = dict.medicineRequiredMsg;
+                els.wizardValidationMsg.hidden = false;
+            }
+            return;
+        }
+        if (els.summaryErrorMsg) els.summaryErrorMsg.hidden = true;
+        renderSummary();
+        showSection("summarySection");
         return;
     }
 
     if (state.step === 0 && state.returnToMedicineAfterEmergency) {
         state.returnToMedicineAfterEmergency = false;
-        state.step = stepsConfig.length - 1;
+        state.step = 4;
         renderStep();
         return;
     }
 
-    if (state.step < stepsConfig.length - 1) {
-        state.step += 1;
-        renderStep();
-    } else {
-        renderSummary();
-        showSection("summarySection");
-    }
+    state.step = Math.min(4, state.step + 1);
+    renderStep();
 });
 
 els.editAnswersBtn?.addEventListener("click", () => {
@@ -992,23 +1638,24 @@ els.editAnswersBtn?.addEventListener("click", () => {
 
 els.confirmMedicineBtn?.addEventListener("click", async () => {
     if (state.isSubmitting) return;
-    const medName = state.answers.medicine || "";
-    setSubmitting(true, els.confirmMedicineBtn);
+    if (els.summaryErrorMsg) els.summaryErrorMsg.hidden = true;
+    setLoading(true);
     try {
         state.resolvedMedicine = await apiPost(API_CONFIG.endpoints.findMedicine, {
-            medicine: medName,
+            medicine: state.answers.medicine.trim(),
             language: state.language
         });
     } catch {
         state.resolvedMedicine = {
-            medicine: medName,
+            medicine: state.answers.medicine.trim(),
             active_ingredient: null,
-            source: "lookup-failed",
-            matched_from: medName
+            source: "lookup-unavailable",
+            matched_from: state.answers.medicine.trim()
         };
     } finally {
-        setSubmitting(false, els.confirmMedicineBtn);
+        setLoading(false);
     }
+    if (els.checkErrorMsg) els.checkErrorMsg.hidden = true;
     renderIngredientConfirm(state.resolvedMedicine);
     showSection("ingredientConfirmSection");
 });
@@ -1020,19 +1667,25 @@ els.backToSummaryBtn?.addEventListener("click", () => {
 
 els.runWarningsBtn?.addEventListener("click", async () => {
     if (state.isSubmitting) return;
+    const dict = t();
+    if (els.checkErrorMsg) els.checkErrorMsg.hidden = true;
+
     const payload = buildCheckPayload();
-    setSubmitting(true, els.runWarningsBtn);
+    setLoading(true);
     try {
-        const data = await apiPost(API_CONFIG.endpoints.check, payload);
-        renderResult(data);
+        const result = await apiPost(API_CONFIG.endpoints.check, payload);
+        renderResult(result);
     } catch {
+        // Strict safety rule: NEVER render white on /check failure
         renderResult({
-            level: "white",
-            reasons: ["Could not reach the backend API. Please verify the server is running."],
-            explanation: "Safety check could not be completed against the backend engine."
+            level: "orange",
+            title: dict.backendCheckFailedTitle,
+            action: dict.backendCheckFailedAction,
+            reasons: [dict.backendCheckFailedReason],
+            explanation: dict.backendCheckFailedAction
         });
     } finally {
-        setSubmitting(false, els.runWarningsBtn);
+        setLoading(false);
     }
 });
 
@@ -1047,7 +1700,7 @@ els.emergencyRestartBtn?.addEventListener("click", () => {
 els.anotherMedicineBtn?.addEventListener("click", () => {
     state.answers.medicine = "";
     state.answers.dose = "";
-    state.answers.recommendedBy = "";
+    state.answers.recommended_by = "";
     state.resolvedMedicine = null;
     state.returnToMedicineAfterEmergency = true;
     state.step = 0;
@@ -1056,79 +1709,115 @@ els.anotherMedicineBtn?.addEventListener("click", () => {
 });
 
 els.restartBtn?.addEventListener("click", () => {
+    const keepProfile = state.saveProfile;
     state.step = 0;
     state.returnToMedicineAfterEmergency = false;
     state.resolvedMedicine = null;
     state.lastResult = null;
     state.answers = {
         emergency: [],
-        age: "", sex: "", weight: "", pregnant: "",
-        conditions: "", pastIllnesses: "", allergies: "", allergySeverity: "",
-        current_medicines: "", herbsVitamins: "",
-        symptoms: "", symptomStart: "", severity: "", illnessName: "", doctorConfirmed: "",
-        medicine: "", dose: "", recommendedBy: ""
+        age: "", sex: "", weight_kg: "", pregnant: "unknown",
+        conditionChips: [], otherConditions: "", past_history: "",
+        allergyChips: [], otherAllergies: "", allergy_reactions: "",
+        current_medicines_text: "", herbs_vitamins_text: "",
+        symptoms: "", symptom_duration: "", symptom_severity: "",
+        illness_name: "", doctor_confirmed: "unknown",
+        medicine: "", dose: "", recommended_by: ""
     };
+    if (keepProfile) loadSavedProfile();
     showSection("landingSection");
 });
 
-// Intern Portal
-els.openInternModeBtn?.addEventListener("click", () => {
-    showSection("internSection");
-    els.internWorkspace.hidden = !state.internSignedIn;
-    hideUnimplementedLeafletReview();
+els.printSummaryBtn?.addEventListener("click", () => {
+    window.print();
 });
 
+// Pro Portal listeners (X-Pro-Key, no hardcoded password)
 els.internLoginForm?.addEventListener("submit", (e) => {
     e.preventDefault();
     const dict = t();
-    const code = (els.internCode?.value || "").trim();
-    if (code === API_CONFIG.internDemoCode) {
-        state.internSignedIn = true;
-        els.internLoginMessage.textContent = dict.internSignedIn;
-        els.internLoginMessage.className = "status-msg success-msg";
-        els.internWorkspace.hidden = false;
-        hideUnimplementedLeafletReview();
-    } else {
-        state.internSignedIn = false;
-        els.internLoginMessage.textContent = dict.internInvalidCode;
+    const key = (els.internCode?.value || "").trim();
+    if (!key) {
+        els.internLoginMessage.textContent = dict.keyRequired;
         els.internLoginMessage.className = "status-msg";
+        return;
     }
+    state.proKey = key;
+    state.proAuthenticated = true;
+    els.internLoginMessage.textContent = dict.workspaceUnlocked;
+    els.internLoginMessage.className = "status-msg success-msg";
+    els.internWorkspace.hidden = false;
+});
+
+els.addProMedBtn?.addEventListener("click", addProMedicinesFromInput);
+els.proMedInput?.addEventListener("keydown", (e) => {
+    if (e.key === "Enter") {
+        e.preventDefault();
+        addProMedicinesFromInput();
+    }
+});
+
+bindAutocomplete(els.proMedInput, els.proAutocompleteList, (val) => {
+    if (val && !state.proMeds.some((m) => m.toLowerCase() === val.toLowerCase())) {
+        state.proMeds.push(val);
+        els.proMedInput.value = "";
+        renderProChips();
+    }
+});
+
+els.clearProMedsBtn?.addEventListener("click", () => {
+    state.proMeds = [];
+    state.lastProResponse = null;
+    renderProChips();
+    if (els.interactionResults) els.interactionResults.innerHTML = "";
+    if (els.proRestrictionBanner) els.proRestrictionBanner.hidden = true;
+    if (els.proCounselingSection) els.proCounselingSection.hidden = true;
+    if (els.proSourcesSection) els.proSourcesSection.hidden = true;
 });
 
 els.checkInteractionsBtn?.addEventListener("click", async () => {
     if (state.isSubmitting) return;
     const dict = t();
-    const meds = (els.interactionMeds?.value || "")
-        .split(",")
-        .map((m) => m.trim())
-        .filter(Boolean);
+    addProMedicinesFromInput();
 
-    if (meds.length < 2) {
-        els.interactionResults.innerHTML = `<div class="quote-item">${escapeHtml(dict.enterTwoMeds)}</div>`;
+    if (state.proMeds.length < 2) {
+        els.interactionResults.innerHTML = `<div class="pair-card pair-slate">${escapeHtml(dict.needTwoMeds)}</div>`;
         return;
     }
 
-    setSubmitting(true, els.checkInteractionsBtn);
-    try {
-        state.lastClashesResponse = await apiPost(API_CONFIG.endpoints.interactions, {
-            medicines: meds,
-            language: state.language
-        });
-    } catch {
-        state.lastClashesResponse = {
-            clashes: [],
-            not_recognised: meds,
-            not_fully_checked: true,
-            note: "Could not reach backend /interactions endpoint."
-        };
-    } finally {
-        setSubmitting(false, els.checkInteractionsBtn);
+    const key = (els.internCode?.value || state.proKey || "").trim();
+    if (!key) {
+        els.internLoginMessage.textContent = dict.keyRequired;
+        els.internLoginMessage.className = "status-msg";
+        return;
     }
+    state.proKey = key;
 
-    renderClashesResult(state.lastClashesResponse);
+    setLoading(true);
+    try {
+        const data = await apiPost(
+            API_CONFIG.endpoints.proCompare,
+            { medicines: state.proMeds, language: state.language },
+            { "X-Pro-Key": state.proKey }
+        );
+        els.internLoginMessage.textContent = "";
+        renderProResponse(data);
+    } catch (err) {
+        if (err?.status === 401) {
+            state.proAuthenticated = false;
+            els.internWorkspace.hidden = true;
+            els.internLoginMessage.textContent = dict.authFailed;
+            els.internLoginMessage.className = "status-msg";
+        } else {
+            els.interactionResults.innerHTML = `<div class="pair-card pair-orange">${escapeHtml(dict.compareFailed)}</div>`;
+        }
+    } finally {
+        setLoading(false);
+    }
 });
 
 // Init
-hideUnimplementedLeafletReview();
+loadSavedProfile();
 applyLanguage(els.languageSelect?.value || "en");
 showSection("landingSection");
+fetchMedicinesCatalog();
