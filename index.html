@@ -57,16 +57,43 @@
     </header>
 
     <main class="main-content">
-        <!-- Intro & Medical Disclaimer -->
-        <section class="intro-banner" aria-label="Introduction">
+        <!-- Modern Landing Hero (Shown First Before Questions) -->
+        <section id="landingSection" class="card hero-card fade-in" aria-label="Welcome">
+            <div class="hero-kicker" id="heroKicker">Clinical Safety Assistant</div>
+            <h2 id="heroTitle" class="hero-title">Check medication safety before taking the next dose</h2>
             <p id="appTagline" class="tagline">Your intelligent medication safety companion</p>
             <p id="disclaimerText" class="disclaimer-text">
                 ⚠️ University club demo only — not a medical diagnosis, prescription, or clinical safety guarantee.
             </p>
+
+            <div class="hero-highlights">
+                <div class="hero-pill">
+                    <span class="pill-dot" aria-hidden="true"></span>
+                    <span id="heroPill1">5-step triage &amp; emergency check</span>
+                </div>
+                <div class="hero-pill">
+                    <span class="pill-dot" aria-hidden="true"></span>
+                    <span id="heroPill2">Medicines, herbs &amp; allergy severity</span>
+                </div>
+                <div class="hero-pill">
+                    <span class="pill-dot" aria-hidden="true"></span>
+                    <span id="heroPill3">EN / FR / AR with RTL support</span>
+                </div>
+            </div>
+
+            <div class="hero-actions">
+                <button type="button" id="startQuestionsBtn" class="btn btn-primary btn-lg">
+                    <span id="startQuestionsText">Start Questions</span>
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" class="arrow-icon" aria-hidden="true">
+                        <line x1="5" y1="12" x2="19" y2="12" />
+                        <polyline points="12 5 19 12 12 19" />
+                    </svg>
+                </button>
+            </div>
         </section>
 
-        <!-- 5-Step Visual Progress Stepper -->
-        <nav id="progressStepper" class="stepper-container" aria-label="Check progress">
+        <!-- 5-Step Visual Progress Stepper (Hidden on Landing) -->
+        <nav id="progressStepper" class="stepper-container" aria-label="Check progress" hidden>
             <div class="stepper-track" aria-hidden="true"></div>
             <div class="step-node active" data-step="0" aria-current="step">
                 <div class="step-circle">1</div>
@@ -91,7 +118,7 @@
         </nav>
 
         <!-- Step Wizard Card -->
-        <section id="wizardSection" class="card fade-in">
+        <section id="wizardSection" class="card fade-in" hidden>
             <div id="stepContainer" aria-live="polite"></div>
 
             <div class="wizard-actions">

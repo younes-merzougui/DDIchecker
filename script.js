@@ -1,6 +1,6 @@
 // ========================================================
 // DDI Checker - Production-Grade Client Script
-// EN / FR / AR + RTL/LTR + Safety Rules + FastAPI Client
+// EN / FR / AR + RTL/LTR + Conditional Logic + Safety Rules
 // ========================================================
 
 const API_CONFIG = {
@@ -43,6 +43,7 @@ const state = {
         conditions: "",
         pastIllnesses: "",
         allergies: "",
+        allergySeverity: "",
         current_medicines: "",
         herbsVitamins: "",
         symptoms: "",
@@ -70,6 +71,11 @@ function parseListField(raw) {
     return items.length ? items : [];
 }
 
+function hasActiveAllergies(raw) {
+    const parsed = parseListField(raw);
+    return Array.isArray(parsed) && parsed.length > 0;
+}
+
 function parseScalarField(raw) {
     if (raw == null) return null;
     const text = String(raw).trim();
@@ -79,6 +85,7 @@ function parseScalarField(raw) {
 }
 
 function parsePregnancyPayload(val) {
+    if (state.answers.sex !== "female") return null;
     if (val === "yes") return true;
     if (val === "no") return false;
     if (val === "not_applicable") return "not_applicable";
@@ -107,6 +114,8 @@ const emergencyOptions = [
 ];
 
 const optionLabels = {
+    male: { en: "Male", fr: "Homme", ar: "ذكر" },
+    female: { en: "Female", fr: "Femme", ar: "أنثى" },
     no: { en: "No", fr: "Non", ar: "لا" },
     yes: { en: "Yes", fr: "Oui", ar: "نعم" },
     not_applicable: { en: "Not applicable", fr: "Non applicable", ar: "غير منطبق" },
@@ -127,12 +136,18 @@ const stepsConfig = [
         id: "about",
         fields: [
             { name: "age", type: "number", label: { en: "Age", fr: "Âge", ar: "العمر" } },
-            { name: "sex", type: "text", label: { en: "Sex", fr: "Sexe", ar: "الجنس" } },
+            {
+                name: "sex",
+                type: "select",
+                options: ["male", "female"],
+                label: { en: "Sex", fr: "Sexe", ar: "الجنس" }
+            },
             { name: "weight", type: "text", label: { en: "Weight (kg)", fr: "Poids (kg)", ar: "الوزن (كغ)" } },
             {
                 name: "pregnant",
                 type: "select",
                 options: ["no", "yes", "not_applicable", "unknown"],
+                conditionalOnFemale: true,
                 label: { en: "Pregnancy or breastfeeding", fr: "Grossesse ou allaitement", ar: "هل يوجد حمل أو رضاعة؟" }
             }
         ],
@@ -144,6 +159,21 @@ const stepsConfig = [
             { name: "conditions", type: "text", label: { en: "Chronic diseases (type 'none' if none)", fr: "Maladies chroniques ('aucune' si aucune)", ar: "الأمراض المزمنة (اكتب 'لا يوجد' إن لم تكن)" } },
             { name: "pastIllnesses", type: "text", label: { en: "Past illnesses and surgeries", fr: "Maladies et opérations passées", ar: "الأمراض والعمليات السابقة" } },
             { name: "allergies", type: "text", label: { en: "Allergies and reactions (type 'none' if none)", fr: "Allergies et réactions ('aucune' si aucune)", ar: "الحساسيات والتفاعلات (اكتب 'لا يوجد' إن لم تكن)" } },
+            {
+                name: "allergySeverity",
+                type: "text",
+                conditionalOnAllergy: true,
+                placeholder: {
+                    en: "e.g., mild rash, moderate hives, severe anaphylaxis",
+                    fr: "ex. : éruption légère, urticaire modérée, anaphylaxie sévère",
+                    ar: "مثال: طفح خفيف، شرى متوسط، تحسس شديد"
+                },
+                label: {
+                    en: "Allergy severity",
+                    fr: "Sévérité de l'allergie",
+                    ar: "شدة الحساسية"
+                }
+            },
             { name: "current_medicines", type: "text", label: { en: "Current medicines (type 'none' if none)", fr: "Médicaments actuels ('aucun' si aucun)", ar: "الأدوية الحالية (اكتب 'لا يوجد' إن لم تكن)" } },
             { name: "herbsVitamins", type: "text", label: { en: "Herbs and vitamins (sent with current medicines)", fr: "Plantes et vitamines (envoyées avec médicaments)", ar: "الأعشاب والفيتامينات (تُرسل مع الأدوية الحالية)" } }
         ],
@@ -179,6 +209,7 @@ const fieldLabels = {
     conditions: { en: "Chronic diseases", fr: "Maladies chroniques", ar: "الأمراض المزمنة" },
     pastIllnesses: { en: "Past illnesses and surgeries", fr: "Maladies et opérations passées", ar: "الأمراض والعمليات السابقة" },
     allergies: { en: "Allergies and reactions", fr: "Allergies et réactions", ar: "الحساسيات والتفاعلات" },
+    allergySeverity: { en: "Allergy severity", fr: "Sévérité de l'allergie", ar: "شدة الحساسية" },
     current_medicines: { en: "Current medicines", fr: "Médicaments actuels", ar: "الأدوية الحالية" },
     herbsVitamins: { en: "Herbs and vitamins", fr: "Plantes et vitamines", ar: "الأعشاب والفيتامينات" },
     symptoms: { en: "Today's symptoms", fr: "Symptômes du jour", ar: "أعراض اليوم" },
@@ -195,6 +226,12 @@ const uiText = {
     en: {
         pageTitle: "DDI Checker | Medication Safety Assistant",
         badgeDemo: "University Club Demo",
+        heroKicker: "Clinical Safety Assistant",
+        heroTitle: "Check medication safety before taking the next dose",
+        heroPill1: "5-step triage & emergency check",
+        heroPill2: "Medicines, herbs & allergy severity",
+        heroPill3: "EN / FR / AR with RTL support",
+        startQuestions: "Start Questions",
         tagline: "Your intelligent medication safety companion",
         disclaimer: "⚠️ University club demo only — not a medical diagnosis, prescription, or clinical safety guarantee.",
         internBtn: "Intern Login",
@@ -203,6 +240,7 @@ const uiText = {
         reviewBtn: "Review Answers",
         dontKnow: "I don't know",
         unknownValue: "I don't know",
+        notApplicableValue: "Not applicable",
         loadingText: "Checking...",
         summaryTitle: "Review Your Answers",
         summarySub: "Please verify your information before looking up the ingredient.",
@@ -249,6 +287,12 @@ const uiText = {
     fr: {
         pageTitle: "DDI Checker | Assistant de sécurité médicamenteuse",
         badgeDemo: "Démo club universitaire",
+        heroKicker: "Assistant de sécurité clinique",
+        heroTitle: "Vérifiez la sécurité d'un médicament avant la prochaine prise",
+        heroPill1: "Triage en 5 étapes et urgence",
+        heroPill2: "Médicaments, plantes et sévérité allergie",
+        heroPill3: "EN / FR / AR avec prise en charge RTL",
+        startQuestions: "Commencer les questions",
         tagline: "Votre compagnon intelligent de sécurité médicamenteuse",
         disclaimer: "⚠️ Démo de club universitaire uniquement — ceci n'est ni un diagnostic, ni une ordonnance, ni une garantie de sécurité.",
         internBtn: "Connexion interne",
@@ -257,6 +301,7 @@ const uiText = {
         reviewBtn: "Vérifier les réponses",
         dontKnow: "Je ne sais pas",
         unknownValue: "Je ne sais pas",
+        notApplicableValue: "Non applicable",
         loadingText: "Vérification...",
         summaryTitle: "Vérifiez vos réponses",
         summarySub: "Veuillez vérifier vos informations avant de rechercher la substance active.",
@@ -303,6 +348,12 @@ const uiText = {
     ar: {
         pageTitle: "DDI Checker | مساعد سلامة الأدوية",
         badgeDemo: "عرض تجريبي للنادي الجامعي",
+        heroKicker: "مساعد السلامة السريرية",
+        heroTitle: "تحقق من سلامة الدواء قبل تناول الجرعة التالية",
+        heroPill1: "فرز من 5 خطوات وفحص الطوارئ",
+        heroPill2: "أدوية وأعشاب وشدة الحساسية",
+        heroPill3: "EN / FR / AR مع دعم RTL",
+        startQuestions: "ابدأ الأسئلة",
         tagline: "رفيقك الذكي لسلامة الأدوية والتداخلات الدوائية",
         disclaimer: "⚠️ عرض تجريبي لنادٍ جامعي فقط — ليس تشخيصاً طبياً ولا وصفة علاجية ولا ضماناً للسلامة.",
         internBtn: "دخول المتدربين",
@@ -311,6 +362,7 @@ const uiText = {
         reviewBtn: "مراجعة الإجابات",
         dontKnow: "لا أعرف",
         unknownValue: "لا أعرف",
+        notApplicableValue: "غير منطبق",
         loadingText: "جارٍ التحقق...",
         summaryTitle: "مراجعة إجاباتك",
         summarySub: "يرجى التأكد من بياناتك قبل البحث عن المادة الفعالة.",
@@ -359,11 +411,20 @@ const uiText = {
 const els = {
     languageSelect: document.getElementById("languageSelect"),
     badgeDemo: document.querySelector(".badge-demo"),
+    heroKicker: document.getElementById("heroKicker"),
+    heroTitle: document.getElementById("heroTitle"),
+    heroPill1: document.getElementById("heroPill1"),
+    heroPill2: document.getElementById("heroPill2"),
+    heroPill3: document.getElementById("heroPill3"),
+    startQuestionsBtn: document.getElementById("startQuestionsBtn"),
+    startQuestionsText: document.getElementById("startQuestionsText"),
     appTagline: document.getElementById("appTagline"),
     disclaimerText: document.getElementById("disclaimerText"),
     internBtnText: document.getElementById("internBtnText"),
     openInternModeBtn: document.getElementById("openInternModeBtn"),
+    progressStepper: document.getElementById("progressStepper"),
 
+    landingSection: document.getElementById("landingSection"),
     wizardSection: document.getElementById("wizardSection"),
     stepContainer: document.getElementById("stepContainer"),
     prevBtn: document.getElementById("prevBtn"),
@@ -463,6 +524,12 @@ function applyLanguage(lang) {
     const dict = t();
     document.title = dict.pageTitle;
     if (els.badgeDemo) els.badgeDemo.textContent = dict.badgeDemo;
+    if (els.heroKicker) els.heroKicker.textContent = dict.heroKicker;
+    if (els.heroTitle) els.heroTitle.textContent = dict.heroTitle;
+    if (els.heroPill1) els.heroPill1.textContent = dict.heroPill1;
+    if (els.heroPill2) els.heroPill2.textContent = dict.heroPill2;
+    if (els.heroPill3) els.heroPill3.textContent = dict.heroPill3;
+    if (els.startQuestionsText) els.startQuestionsText.textContent = dict.startQuestions;
     if (els.appTagline) els.appTagline.textContent = dict.tagline;
     if (els.disclaimerText) els.disclaimerText.textContent = dict.disclaimer;
     if (els.internBtnText) els.internBtnText.textContent = dict.internBtn;
@@ -530,6 +597,7 @@ function updateStepper() {
 
 function showSection(sectionId) {
     [
+        "landingSection",
         "wizardSection",
         "summarySection",
         "ingredientConfirmSection",
@@ -540,6 +608,36 @@ function showSection(sectionId) {
         const sec = document.getElementById(id);
         if (sec) sec.hidden = id !== sectionId;
     });
+
+    if (els.progressStepper) {
+        els.progressStepper.hidden = sectionId !== "wizardSection";
+    }
+}
+
+function syncConditionalFieldsInDom() {
+    const sexEl = document.getElementById("field_sex");
+    const pregnancyWrap = document.getElementById("wrap_pregnant");
+    if (sexEl && pregnancyWrap) {
+        const isFemale = sexEl.value === "female";
+        pregnancyWrap.hidden = !isFemale;
+        if (!isFemale) {
+            state.answers.pregnant = "";
+            const pregEl = document.getElementById("field_pregnant");
+            if (pregEl) pregEl.value = "";
+        }
+    }
+
+    const allergiesEl = document.getElementById("field_allergies");
+    const allergySeverityWrap = document.getElementById("wrap_allergySeverity");
+    if (allergiesEl && allergySeverityWrap) {
+        const active = hasActiveAllergies(allergiesEl.value);
+        allergySeverityWrap.hidden = !active;
+        if (!active) {
+            state.answers.allergySeverity = "";
+            const sevEl = document.getElementById("field_allergySeverity");
+            if (sevEl) sevEl.value = "";
+        }
+    }
 }
 
 function renderStep() {
@@ -566,8 +664,20 @@ function renderStep() {
         stepCfg.fields.forEach((field) => {
             const label = field.label[state.language] || field.label.en;
             const val = state.answers[field.name] || "";
+            const isConditional = Boolean(field.conditionalOnFemale || field.conditionalOnAllergy);
+            const wrapClass = isConditional ? "form-group conditional-box" : "form-group";
 
-            html += `<div class="form-group"><label for="field_${field.name}">${escapeHtml(label)}</label>`;
+            let shouldHide = false;
+            if (field.conditionalOnFemale) {
+                shouldHide = state.answers.sex !== "female";
+            }
+            if (field.conditionalOnAllergy) {
+                shouldHide = !hasActiveAllergies(state.answers.allergies);
+            }
+
+            html += `<div id="wrap_${field.name}" class="${wrapClass}" ${shouldHide ? "hidden" : ""}>`;
+            html += `<label for="field_${field.name}">${escapeHtml(label)}</label>`;
+
             if (field.type === "select") {
                 html += `<select id="field_${field.name}" name="${field.name}">`;
                 html += `<option value="">--</option>`;
@@ -579,13 +689,30 @@ function renderStep() {
                 html += `</select>`;
             } else {
                 const inputType = field.type === "number" ? "number" : "text";
-                html += `<input id="field_${field.name}" name="${field.name}" type="${inputType}" value="${escapeHtml(val)}">`;
+                const placeholder = field.placeholder?.[state.language] || field.placeholder?.en || "";
+                html += `<input id="field_${field.name}" name="${field.name}" type="${inputType}" value="${escapeHtml(val)}" placeholder="${escapeHtml(placeholder)}">`;
             }
             html += `</div>`;
         });
     }
 
     els.stepContainer.innerHTML = html;
+
+    const sexEl = document.getElementById("field_sex");
+    if (sexEl) {
+        sexEl.addEventListener("change", () => {
+            state.answers.sex = sexEl.value;
+            syncConditionalFieldsInDom();
+        });
+    }
+
+    const allergiesEl = document.getElementById("field_allergies");
+    if (allergiesEl) {
+        allergiesEl.addEventListener("input", () => {
+            state.answers.allergies = allergiesEl.value;
+            syncConditionalFieldsInDom();
+        });
+    }
 
     els.prevBtn.disabled = state.step === 0;
     els.dontKnowBtn.hidden = Boolean(stepCfg.isEmergency);
@@ -613,6 +740,14 @@ function collectCurrentStep() {
         const el = document.getElementById(`field_${field.name}`);
         if (el) state.answers[field.name] = el.value.trim();
     });
+
+    if (state.answers.sex !== "female") {
+        state.answers.pregnant = "";
+    }
+    if (!hasActiveAllergies(state.answers.allergies)) {
+        state.answers.allergySeverity = "";
+    }
+
     return false;
 }
 
@@ -622,8 +757,13 @@ function fillUnknownInCurrentStep() {
     const dict = t();
 
     stepCfg.fields.forEach((field) => {
+        const wrap = document.getElementById(`wrap_${field.name}`);
+        if (wrap && wrap.hidden) return;
         const el = document.getElementById(`field_${field.name}`);
         if (!el) return;
+
+        if (field.name === "sex") return;
+
         if (field.type === "select") {
             if (!el.value) {
                 el.value = "unknown";
@@ -634,6 +774,8 @@ function fillUnknownInCurrentStep() {
             state.answers[field.name] = dict.unknownValue;
         }
     });
+
+    syncConditionalFieldsInDom();
 }
 
 function renderSummary() {
@@ -652,11 +794,12 @@ function renderSummary() {
     `;
 
     Object.keys(fieldLabels).forEach((key) => {
+        if (key === "pregnant" && state.answers.sex !== "female") return;
+        if (key === "allergySeverity" && !hasActiveAllergies(state.answers.allergies)) return;
+
         const label = fieldLabels[key][state.language] || key;
         const rawVal = state.answers[key];
-        const val = key === "pregnant"
-            ? (rawVal ? (optionLabels[rawVal]?.[state.language] || rawVal) : dict.unknownValue)
-            : (optionLabels[rawVal]?.[state.language] || rawVal || dict.unknownValue);
+        const val = optionLabels[rawVal]?.[state.language] || rawVal || dict.unknownValue;
         html += `
             <div class="summary-row">
                 <span class="summary-key">${escapeHtml(label)}</span>
@@ -693,6 +836,11 @@ function renderIngredientConfirm(data) {
 
 function buildCheckPayload() {
     const rawIngredient = state.resolvedMedicine?.active_ingredient || null;
+    const symptomSeverity = parseScalarField(state.answers.severity);
+    const allergySeverity = hasActiveAllergies(state.answers.allergies)
+        ? parseScalarField(state.answers.allergySeverity)
+        : null;
+
     return {
         emergency: state.answers.emergency,
         age: parseScalarField(state.answers.age),
@@ -702,10 +850,11 @@ function buildCheckPayload() {
         conditions: parseListField(state.answers.conditions),
         past_illnesses: parseListField(state.answers.pastIllnesses),
         allergies: parseListField(state.answers.allergies),
+        allergy_severity: allergySeverity,
         current_medicines: buildCurrentMedicinesPayload(),
         symptoms: parseScalarField(state.answers.symptoms),
         symptom_start: parseScalarField(state.answers.symptomStart),
-        severity: parseScalarField(state.answers.severity),
+        severity: symptomSeverity ?? allergySeverity,
         illness_name: parseScalarField(state.answers.illnessName),
         doctor_confirmed: parseScalarField(state.answers.doctorConfirmed),
         medicine: parseScalarField(state.answers.medicine),
@@ -787,6 +936,13 @@ function renderClashesResult(data) {
 
 // Event Listeners
 els.languageSelect?.addEventListener("change", (e) => applyLanguage(e.target.value));
+
+els.startQuestionsBtn?.addEventListener("click", () => {
+    state.step = 0;
+    state.returnToMedicineAfterEmergency = false;
+    showSection("wizardSection");
+    renderStep();
+});
 
 els.prevBtn?.addEventListener("click", () => {
     if (state.isSubmitting) return;
@@ -907,12 +1063,12 @@ els.restartBtn?.addEventListener("click", () => {
     state.answers = {
         emergency: [],
         age: "", sex: "", weight: "", pregnant: "",
-        conditions: "", pastIllnesses: "", allergies: "", current_medicines: "", herbsVitamins: "",
+        conditions: "", pastIllnesses: "", allergies: "", allergySeverity: "",
+        current_medicines: "", herbsVitamins: "",
         symptoms: "", symptomStart: "", severity: "", illnessName: "", doctorConfirmed: "",
         medicine: "", dose: "", recommendedBy: ""
     };
-    showSection("wizardSection");
-    renderStep();
+    showSection("landingSection");
 });
 
 // Intern Portal
@@ -975,4 +1131,4 @@ els.checkInteractionsBtn?.addEventListener("click", async () => {
 // Init
 hideUnimplementedLeafletReview();
 applyLanguage(els.languageSelect?.value || "en");
-renderStep();
+showSection("landingSection");
