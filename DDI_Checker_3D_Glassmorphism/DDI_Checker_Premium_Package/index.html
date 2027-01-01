@@ -1,0 +1,374 @@
+<!DOCTYPE html>
+<html lang="en" dir="ltr">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>DDI checker | Medication Safety Assistant</title>
+    <!-- Typography: Inter (EN/FR) & Cairo (AR RTL) -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800&family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="style.css">
+</head>
+
+<body>
+    <!-- Top Header Bar -->
+    <header class="app-header no-print">
+        <div class="header-container">
+            <div class="brand">
+                <div class="brand-icon" aria-hidden="true">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
+                        <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" />
+                        <path d="m9 12 2 2 4-4" />
+                    </svg>
+                </div>
+                <div class="brand-text">
+                    <div class="brand-title-row">
+                        <h1>DDI checker</h1>
+                        <span class="badge-demo" id="badgeDemo">Demo</span>
+                    </div>
+                </div>
+            </div>
+
+            <div class="header-actions">
+                <button type="button" id="backToPatientBtn" class="btn btn-secondary btn-sm" hidden>
+                    <span id="backToPatientText">&larr; Back to Patient Mode</span>
+                </button>
+
+                <div class="language-picker">
+                    <svg class="icon-globe" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        <circle cx="12" cy="12" r="10" />
+                        <path d="M12 2a14.5 14.5 0 0 0 0 20 14.5 14.5 0 0 0 0-20" />
+                        <path d="M2 12h20" />
+                    </svg>
+                    <select id="languageSelect" aria-label="Language">
+                        <option value="en" selected>English</option>
+                        <option value="fr">Français</option>
+                        <option value="ar">العربية</option>
+                    </select>
+                </div>
+
+                <button type="button" id="openInternModeBtn" class="btn btn-outline-primary btn-sm">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="btn-icon" aria-hidden="true">
+                        <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2" />
+                        <circle cx="9" cy="7" r="4" />
+                        <path d="M22 21v-2a4 4 0 0 0-3-3.87" />
+                        <path d="M16 3.13a4 4 0 0 1 0 7.75" />
+                    </svg>
+                    <span id="internBtnText">Clinician / Intern Portal</span>
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <main class="main-content">
+        <!-- Modern 2-Column Landing Hero -->
+        <section id="landingSection" class="hero-grid fade-in" aria-label="Welcome">
+            <div class="card hero-left">
+                <div class="hero-kicker" id="heroKicker">Deterministic Medication Safety</div>
+                <h2 id="heroTitle" class="hero-title">Know if a medicine is safe to take—before the next dose.</h2>
+                <p id="appTagline" class="hero-lead">
+                    DDI checker checks emergency red flags, allergies, chronic conditions, herbs, and drug-drug interactions in plain language designed for patients and older adults.
+                </p>
+                <p id="disclaimerText" class="disclaimer-text">
+                    ⚠️ Educational &amp; club demo only — not a medical diagnosis, prescription, or clinical safety guarantee.
+                </p>
+
+                <div class="hero-actions">
+                    <button type="button" id="startPatientCheckBtn" class="btn btn-primary btn-lg">
+                        <span id="startPatientCheckText">Start Patient Check</span>
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" class="arrow-icon" aria-hidden="true">
+                            <line x1="5" y1="12" x2="19" y2="12" />
+                            <polyline points="12 5 19 12 12 19" />
+                        </svg>
+                    </button>
+                    <button type="button" id="heroInternBtn" class="btn btn-outline-primary btn-lg">
+                        <span id="heroInternText">Clinician / Intern Portal</span>
+                    </button>
+                </div>
+            </div>
+
+            <aside class="card hero-right" aria-label="How DDI checker works preview">
+                <div class="preview-header">
+                    <span class="preview-eyebrow" id="previewEyebrow">Live Verdict Preview</span>
+                    <span class="preview-tag">Red · Orange · White</span>
+                </div>
+
+                <figure class="hero-photo-wrap">
+                    <img
+                        class="hero-photo"
+                        src="images/ddi-hero.png"
+                        alt="Healthcare professional reviewing medical information"
+                        loading="eager"
+                        fetchpriority="high"
+                    >
+                    <figcaption class="hero-photo-caption">
+                        <span class="hero-photo-mark"><i data-lucide="shield-check" aria-hidden="true"></i></span>
+                        <span><strong>Medication safety, made clearer</strong><small>Understand potential risks before your next dose.</small></span>
+                    </figcaption>
+                </figure>
+
+                <div class="preview-verdict-stack">
+                    <div class="preview-chip verdict-red">
+                        <span class="verdict-icon" aria-hidden="true"><i data-lucide="shield-alert"></i></span>
+                        <span class="dot" aria-hidden="true"></span>
+                        <div>
+                            <strong id="previewRedTitle">RED — Do Not Take</strong>
+                            <small id="previewRedDesc">Urgent clash or severe allergy trigger</small>
+                        </div>
+                    </div>
+                    <div class="preview-chip verdict-orange">
+                        <span class="verdict-icon" aria-hidden="true"><i data-lucide="alert-triangle"></i></span>
+                        <span class="dot" aria-hidden="true"></span>
+                        <div>
+                            <strong id="previewOrangeTitle">ORANGE — Ask Pharmacist</strong>
+                            <small id="previewOrangeDesc">Dose, kidney, or interaction caution</small>
+                        </div>
+                    </div>
+                    <div class="preview-chip verdict-white">
+                        <span class="verdict-icon" aria-hidden="true"><i data-lucide="clipboard-check"></i></span>
+                        <span class="dot" aria-hidden="true"></span>
+                        <div>
+                            <strong id="previewWhiteTitle">WHITE — No Rule Alert</strong>
+                            <small id="previewWhiteDesc">Verify with pharmacist before dosing</small>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="preview-food-box">
+                    <span class="food-icon" aria-hidden="true"><i data-lucide="utensils"></i></span>
+                    <div>
+                        <strong id="previewFoodTitle">Food &amp; Drink Warnings</strong>
+                        <p id="previewFoodDesc">Flags alcohol, grapefruit, caffeine, or dairy conflicts automatically.</p>
+                    </div>
+                </div>
+
+                <div class="trust-stats-grid">
+                    <div class="trust-stat">
+                        <strong>100</strong>
+                        <span id="statMedicines">Verified Medicines</span>
+                    </div>
+                    <div class="trust-stat">
+                        <strong>DDInter</strong>
+                        <span id="statPowered">Powered</span>
+                    </div>
+                    <div class="trust-stat">
+                        <strong>EN/FR/AR</strong>
+                        <span id="statLangs">RTL Ready</span>
+                    </div>
+                    <div class="trust-stat">
+                        <strong>Rules</strong>
+                        <span id="statDeterministic">Deterministic</span>
+                    </div>
+                </div>
+            </aside>
+        </section>
+
+        <!-- 5-Step Visual Progress Stepper -->
+        <nav id="progressStepper" class="stepper-container no-print" aria-label="Check progress" hidden>
+            <div class="stepper-track" aria-hidden="true"></div>
+            <div class="step-node active" data-step="0" aria-current="step">
+                <div class="step-circle">1</div>
+                <span class="step-label" data-en="Emergency" data-fr="Urgence" data-ar="الطوارئ">Emergency</span>
+            </div>
+            <div class="step-node" data-step="1">
+                <div class="step-circle">2</div>
+                <span class="step-label" data-en="About You" data-fr="Profil" data-ar="عنك">About You</span>
+            </div>
+            <div class="step-node" data-step="2">
+                <div class="step-circle">3</div>
+                <span class="step-label" data-en="Background" data-fr="Antécédents" data-ar="الخلفية الطبية">Background</span>
+            </div>
+            <div class="step-node" data-step="3">
+                <div class="step-circle">4</div>
+                <span class="step-label" data-en="Today" data-fr="Aujourd'hui" data-ar="مشكلة اليوم">Today</span>
+            </div>
+            <div class="step-node" data-step="4">
+                <div class="step-circle">5</div>
+                <span class="step-label" data-en="Medicine" data-fr="Médicament" data-ar="الدواء">Medicine</span>
+            </div>
+        </nav>
+
+        <!-- Step Wizard Card -->
+        <section id="wizardSection" class="card fade-in" hidden>
+            <div id="stepContainer" aria-live="polite"></div>
+            <p id="wizardValidationMsg" class="status-msg" role="alert" aria-live="assertive" hidden></p>
+
+            <div class="wizard-actions no-print">
+                <button type="button" id="prevBtn" class="btn btn-secondary" disabled>Back</button>
+                <button type="button" id="dontKnowBtn" class="btn btn-warning" hidden>I don't know</button>
+                <button type="button" id="nextBtn" class="btn btn-primary">
+                    <span>Next</span>
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" class="arrow-icon" aria-hidden="true">
+                        <line x1="5" y1="12" x2="19" y2="12" />
+                        <polyline points="12 5 19 12 12 19" />
+                    </svg>
+                </button>
+            </div>
+        </section>
+
+        <!-- Summary Before Ingredient Lookup -->
+        <section id="summarySection" class="card fade-in" hidden>
+            <h2 id="summaryTitle" class="section-title">Review Your Answers</h2>
+            <p id="summarySub" class="section-subtitle">Please verify your details before looking up the active ingredient.</p>
+            <div id="summaryList" class="summary-grid"></div>
+            <p id="summaryErrorMsg" class="status-msg" role="alert" hidden></p>
+            <div class="wizard-actions no-print">
+                <button type="button" id="editAnswersBtn" class="btn btn-secondary">Edit Answers</button>
+                <button type="button" id="confirmMedicineBtn" class="btn btn-primary">Find Active Ingredient</button>
+            </div>
+        </section>
+
+        <!-- Active Ingredient Confirmation -->
+        <section id="ingredientConfirmSection" class="card fade-in" hidden>
+            <div class="ingredient-header">
+                <div class="med-icon" aria-hidden="true"><i data-lucide="pill"></i></div>
+                <div>
+                    <h2 id="ingredientTitle" class="section-title">Confirm Medicine Ingredient</h2>
+                    <p id="ingredientSubtitle" class="section-subtitle">Mapping brand or generic name to active ingredient</p>
+                </div>
+            </div>
+            <div class="ingredient-box">
+                <div id="ingredientDetails" aria-live="polite"></div>
+            </div>
+            <p id="checkErrorMsg" class="status-msg" role="alert" hidden></p>
+            <div class="wizard-actions no-print">
+                <button type="button" id="backToSummaryBtn" class="btn btn-secondary">Back</button>
+                <button type="button" id="runWarningsBtn" class="btn btn-primary">Check Warnings</button>
+            </div>
+        </section>
+
+        <!-- Emergency Stop Screen (Zero AI Call) -->
+        <section id="emergencySection" class="card alert-emergency fade-in" hidden role="alert">
+            <div class="emergency-icon-wrapper" aria-hidden="true"><i data-lucide="alert-triangle"></i></div>
+            <h2 id="emergencyTitle">Get Emergency Help Now</h2>
+            <p id="emergencyBody">Please call emergency services or go to the nearest emergency room immediately. Do not take any unprescribed medications.</p>
+            <div id="emergencySelectedList" class="emergency-tags"></div>
+            <button type="button" id="emergencyRestartBtn" class="btn btn-danger btn-lg">Start Over</button>
+        </section>
+
+        <!-- Structured Patient Result Dashboard (Strictly Red / Orange / White) -->
+        <section id="resultSection" class="fade-in" hidden aria-live="polite">
+            <div id="resultCard" class="result-card level-white">
+                <div class="result-top-meta">
+                    <div class="result-badge" id="resultBadge">WHITE</div>
+                    <span id="resultDurationBadge" class="duration-pill" hidden></span>
+                </div>
+                <h2 id="resultTitle" class="result-heading"></h2>
+                <div class="result-action-box">
+                    <p id="resultAction" class="result-action"></p>
+                </div>
+
+                <div class="dashboard-grid">
+                    <div class="dashboard-panel">
+                        <h4 id="reasonsHeader">Why This Result</h4>
+                        <ul id="resultReasons" class="reasons-list"></ul>
+                    </div>
+
+                    <div id="foodDrinkCard" class="dashboard-panel food-drink-panel" hidden>
+                        <div class="panel-title-row">
+                            <span aria-hidden="true">🍽️</span>
+                            <h4 id="foodDrinkHeader">Food &amp; Drink to Avoid</h4>
+                        </div>
+                        <ul id="resultFoodDrink" class="reasons-list"></ul>
+                    </div>
+                </div>
+
+                <div id="guideCard" class="dashboard-panel guide-panel">
+                    <h4 id="guideHeader">AI Plain-Language Guide</h4>
+                    <div id="resultExplanation" class="explanation-box"></div>
+                </div>
+
+                <p id="whiteDisclaimer" class="white-note" hidden>
+                    ⚠️ Note: A white result indicates no specific warnings were detected in our current ruleset, but it does NOT guarantee the medicine is safe for you.
+                </p>
+            </div>
+
+            <div class="wizard-actions result-actions-bar no-print">
+                <button type="button" id="printSummaryBtn" class="btn btn-outline-primary">
+                    <span id="printSummaryText">Print / Save Summary</span>
+                </button>
+                <button type="button" id="anotherMedicineBtn" class="btn btn-secondary">Check Another Medicine</button>
+                <button type="button" id="restartBtn" class="btn btn-outline-danger">Reset All</button>
+            </div>
+        </section>
+
+        <!-- Clinician / Intern Portal -->
+        <section id="internSection" class="card intern-portal-card fade-in" hidden>
+            <div class="portal-header">
+                <div class="portal-icon" aria-hidden="true"><i data-lucide="stethoscope"></i></div>
+                <div>
+                    <h2 id="internTitle">Clinician &amp; Intern Portal</h2>
+                    <p class="portal-tag" id="portalTag">Multi-drug interaction comparison via X-Pro-Key authentication</p>
+                </div>
+            </div>
+
+            <form id="internLoginForm" class="login-form">
+                <div class="form-group">
+                    <label for="internCode" id="internCodeLabel">Professional Access Key (X-Pro-Key)</label>
+                    <div class="input-with-button">
+                        <input type="password" id="internCode" placeholder="Enter your pro access key" required autocomplete="off">
+                        <button type="submit" id="internLoginBtn" class="btn btn-primary">Unlock Workspace</button>
+                    </div>
+                </div>
+                <p id="internLoginMessage" class="status-msg" aria-live="polite"></p>
+            </form>
+
+            <div id="internWorkspace" hidden>
+                <div class="intern-box">
+                    <div class="box-title-row">
+                        <span class="box-icon" aria-hidden="true"><i data-lucide="activity"></i></span>
+                        <h3 id="interactionHeading">Multi-Drug Comparison (2+ Medicines)</h3>
+                    </div>
+                    <p class="box-desc" id="interactionDesc">
+                        Separate medicines with commas, <code>+</code>, or <code>and</code>, or pick from autocomplete suggestions.
+                    </p>
+
+                    <div class="form-group autocomplete-host">
+                        <label for="proMedInput" id="proMedLabel">Add Medicine</label>
+                        <div class="input-with-button">
+                            <input type="text" id="proMedInput" placeholder="e.g., warfarin, ibuprofen + aspirin" autocomplete="off">
+                            <button type="button" id="addProMedBtn" class="btn btn-secondary btn-sm">Add</button>
+                        </div>
+                        <div id="proAutocompleteList" class="autocomplete-dropdown" hidden></div>
+                    </div>
+
+                    <div id="proSelectedChips" class="chip-tray" aria-live="polite"></div>
+
+                    <div class="pro-actions-row">
+                        <button type="button" id="checkInteractionsBtn" class="btn btn-primary">Compare Interactions</button>
+                        <button type="button" id="clearProMedsBtn" class="btn btn-secondary btn-sm">Clear List</button>
+                    </div>
+
+                    <div id="proRestrictionBanner" class="restriction-banner" hidden></div>
+                    <div id="proSummarySection" class="pro-summary-box" hidden></div>
+                    <div id="interactionResults" class="results-container" aria-live="polite"></div>
+                    <div id="proCounselingSection" class="pro-counseling-box" hidden></div>
+                    <div id="proSourcesSection" class="pro-sources-box" hidden></div>
+                </div>
+            </div>
+        </section>
+
+        <!-- Global Loading Overlay -->
+        <div id="loadingOverlay" class="loading-overlay no-print" hidden role="status" aria-live="polite">
+            <div class="loading-card">
+                <div class="spinner" aria-hidden="true"></div>
+                <p id="loadingText">Checking 100-medicine rules &amp; DDInter database...</p>
+            </div>
+        </div>
+    </main>
+
+    <footer class="app-footer no-print">
+        <p id="footerText">&copy; 2026 DDI checker | Medication Safety Assistant</p>
+    </footer>
+
+    <!-- Lucide icons: consistent lightweight interface icons -->
+    <script src="https://unpkg.com/lucide@0.468.0/dist/umd/lucide.min.js"></script>
+    <script>
+        if (window.lucide) lucide.createIcons();
+    </script>
+    <script src="script.js"></script>
+</body>
+
+</html>
