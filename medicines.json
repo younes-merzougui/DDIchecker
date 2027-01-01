@@ -1,0 +1,95 @@
+{
+  "medicines": {
+    "paracetamol": {
+      "names": {
+        "en": ["paracetamol", "acetaminophen", "tylenol"],
+        "fr": ["paracétamol", "doliprane", "efferalgan"],
+        "ar": ["باراسيتامول", "دوليبران"]
+      },
+      "food_drink": [
+        "Avoid heavy alcohol consumption to reduce liver risk."
+      ],
+      "sources": ["local_seed"],
+      "reviewed": true,
+      "clashes": {
+        "warfarin": {
+          "level": "orange",
+          "why": "High or prolonged doses of paracetamol may increase bleeding risk with warfarin."
+        }
+      }
+    },
+    "ibuprofen": {
+      "names": {
+        "en": ["ibuprofen", "advil", "motrin"],
+        "fr": ["ibuprofène", "nurofen"],
+        "ar": ["إيبوبروفين", "بروفين"]
+      },
+      "food_drink": [
+        "Take with food or milk to reduce stomach irritation.",
+        "Avoid alcohol to lower the risk of stomach bleeding."
+      ],
+      "sources": ["local_seed"],
+      "reviewed": true,
+      "clashes": {
+        "warfarin": {
+          "level": "red",
+          "why": "NSAIDs like ibuprofen significantly increase bleeding risk when combined with warfarin."
+        },
+        "aspirin": {
+          "level": "orange",
+          "why": "Ibuprofen may reduce aspirin's cardioprotective effect and increase stomach irritation."
+        }
+      }
+    },
+    "warfarin": {
+      "names": {
+        "en": ["warfarin", "coumadin"],
+        "fr": ["warfarine", "coumadine"],
+        "ar": ["وارفارين", "كومادين"]
+      },
+      "food_drink": [
+        "Keep vitamin K intake (leafy greens) consistent.",
+        "Limit alcohol and avoid large amounts of cranberry juice."
+      ],
+      "sources": ["local_seed"],
+      "reviewed": true,
+      "clashes": {
+        "ibuprofen": {
+          "level": "red",
+          "why": "Major increase in gastrointestinal and systemic bleeding risk."
+        },
+        "aspirin": {
+          "level": "red",
+          "why": "Combined anticoagulant and antiplatelet effects strongly increase bleeding risk."
+        },
+        "paracetamol": {
+          "level": "orange",
+          "why": "Regular high doses may elevate INR."
+        }
+      }
+    },
+    "aspirin": {
+      "names": {
+        "en": ["aspirin", "acetylsalicylic acid"],
+        "fr": ["aspirine", "acide acétylsalicylique"],
+        "ar": ["أسبرين"]
+      },
+      "food_drink": [
+        "Take with food and water to reduce stomach upset.",
+        "Avoid alcohol to lower bleeding risk."
+      ],
+      "sources": ["local_seed"],
+      "reviewed": true,
+      "clashes": {
+        "warfarin": {
+          "level": "red",
+          "why": "Strongly increased risk of bleeding."
+        },
+        "ibuprofen": {
+          "level": "orange",
+          "why": "Higher risk of stomach ulceration and reduced antiplatelet effect."
+        }
+      }
+    }
+  }
+}
