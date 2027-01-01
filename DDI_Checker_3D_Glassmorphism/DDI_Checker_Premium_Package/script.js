@@ -14,7 +14,7 @@
     };
 
     const API_CONFIG = {
-        baseUrl: "", // Example: "https://your-backend.example.com" (empty = smart local demo mode)
+        baseUrl: "", // Example: "[https://your-backend.example.com](https://your-backend.example.com)" (empty = smart local demo mode)
         endpoints: {
             resolveIngredient: "/api/resolve-ingredient",
             checkWarnings: "/api/check-warnings",
@@ -89,13 +89,6 @@
         { id: "heart", label: { en: "Heart rhythm / failure", fr: "Troubles cardiaques", ar: "أمراض القلب" } },
         { id: "ulcer", label: { en: "Stomach ulcer / GERD", fr: "Ulcère / reflux", ar: "قرحة المعدة / الارتجاع" } },
         { id: "asthma", label: { en: "Asthma", fr: "Asthme", ar: "الربو" } }
-    ];
-
-    const ALLERGY_CHIPS = [
-        { id: "penicillin", label: { en: "Penicillin", fr: "Pénicilline", ar: "البنسلين" } },
-        { id: "nsaids", label: { en: "Aspirin / NSAIDs", fr: "Aspirine / AINS", ar: "الأسبرين / مضادات الالتهاب" } },
-        { id: "sulfa", label: { en: "Sulfa drugs", fr: "Sulfamides", ar: "السلفا" } },
-        { id: "statins", label: { en: "Statins", fr: "Statines", ar: "الستاتينات" } }
     ];
 
     const HERB_CHIPS = [
@@ -234,6 +227,8 @@
             internCodeLabel: "Professional Access Key (X-Pro-Key)",
             internCodePlaceholder: "Enter your pro access key",
             internLoginBtn: "Unlock Workspace",
+            changeProKeyBtn: "Change Access Key",
+            internActiveKeyBadge: "X-Pro-Key Active",
             interactionHeading: "Multi-Drug Comparison (2+ Medicines)",
             interactionDesc: "Separate medicines with commas, +, or and, or pick from autocomplete suggestions.",
             proMedLabel: "Add Medicine",
@@ -242,7 +237,7 @@
             checkInteractionsBtn: "Compare Interactions",
             clearProMedsBtn: "Clear List",
             loadingText: "Checking 100-medicine rules & DDInter database...",
-            footerText: "© 2026 DDI checker | Medication Safety Assistant",
+            footerText: "© 2027 DDI checker | Medication Safety Assistant",
             step1Title: "1. Any emergency warning signs right now?",
             step1Sub: "Select any symptom you are experiencing. If none apply, tap Next.",
             step2Title: "2. About You",
@@ -254,7 +249,8 @@
             step3Title: "3. Medical Background",
             step3Sub: "Select conditions, allergies, herbs, and past medical history.",
             conditionsLabel: "Chronic conditions",
-            allergiesLabel: "Known drug allergies",
+            allergiesLabel: "Do you have any allergies?",
+            allergyDetailsPlaceholder: "Describe what you are allergic to (e.g., penicillin, NSAIDs, sulfa)...",
             herbsLabel: "Herbs or supplements",
             pastHistoryLabel: "Any significant past medical history or surgeries?",
             pastHistoryPlaceholder: "e.g., past GI bleed, kidney stones, stent placement...",
@@ -269,8 +265,9 @@
             medInputPlaceholder: "e.g., Panadol, Brufen, Lipitor",
             errEnterMed: "Please enter a medicine name or tap 'I don't know'.",
             errInvalidAge: "Please enter a valid age between 0 and 120.",
+            errAllergyDetails: "Please write what allergy you have.",
             errProKey: "Please enter a valid X-Pro-Key.",
-            proUnlocked: "Workspace unlocked. You can now compare 2 or more medicines.",
+            proUnlocked: "Workspace unlocked. Entering medicines screen...",
             proNeedTwo: "Add at least 2 medicines to compare interactions.",
             noPairsFound: "No known pair interactions found in the local ruleset for this combination.",
             verdictRedTitle: "Do Not Take Yet — High-Risk Conflict Detected",
@@ -330,6 +327,8 @@
             internCodeLabel: "Clé d'accès professionnelle (X-Pro-Key)",
             internCodePlaceholder: "Entrez votre clé d'accès pro",
             internLoginBtn: "Déverrouiller",
+            changeProKeyBtn: "Changer de clé",
+            internActiveKeyBadge: "X-Pro-Key actif",
             interactionHeading: "Comparaison multi-médicaments (2+ médicaments)",
             interactionDesc: "Séparez par virgules, + ou and, ou choisissez dans l'autocomplétion.",
             proMedLabel: "Ajouter un médicament",
@@ -338,7 +337,7 @@
             checkInteractionsBtn: "Comparer les interactions",
             clearProMedsBtn: "Effacer",
             loadingText: "Vérification des règles et de la base DDInter...",
-            footerText: "© 2026 DDI checker | Assistant de sécurité médicamenteuse",
+            footerText: "© 2027 DDI checker | Assistant de sécurité médicamenteuse",
             step1Title: "1. Signes d'alerte d'urgence maintenant ?",
             step1Sub: "Sélectionnez tout symptôme présent. Sinon, cliquez sur Suivant.",
             step2Title: "2. À propos de vous",
@@ -350,7 +349,8 @@
             step3Title: "3. Antécédents médicaux",
             step3Sub: "Maladies, allergies, plantes et antécédents.",
             conditionsLabel: "Maladies chroniques",
-            allergiesLabel: "Allergies médicamenteuses connues",
+            allergiesLabel: "Avez-vous des allergies ?",
+            allergyDetailsPlaceholder: "Décrivez vos allergies (ex. pénicilline, AINS, sulfamides)...",
             herbsLabel: "Plantes ou compléments",
             pastHistoryLabel: "Antécédents médicaux ou chirurgicaux notables ?",
             pastHistoryPlaceholder: "ex. saignement digestif, calculs rénaux, stent...",
@@ -365,8 +365,9 @@
             medInputPlaceholder: "ex. Doliprane, Advil, Lipitor",
             errEnterMed: "Veuillez saisir un médicament ou cliquer sur « Je ne sais pas ».",
             errInvalidAge: "Veuillez saisir un âge valide entre 0 et 120.",
+            errAllergyDetails: "Veuillez préciser votre allergie.",
             errProKey: "Veuillez saisir une clé X-Pro-Key valide.",
-            proUnlocked: "Espace déverrouillé. Vous pouvez comparer 2 médicaments ou plus.",
+            proUnlocked: "Espace déverrouillé. Passage à la saisie des médicaments...",
             proNeedTwo: "Ajoutez au moins 2 médicaments pour comparer.",
             noPairsFound: "Aucune interaction connue dans les règles locales pour cette combinaison.",
             verdictRedTitle: "Ne pas prendre pour l'instant — Conflit à haut risque",
@@ -426,6 +427,8 @@
             internCodeLabel: "مفتاح الوصول المهني (X-Pro-Key)",
             internCodePlaceholder: "أدخل مفتاح الوصول المهني",
             internLoginBtn: "فتح مساحة العمل",
+            changeProKeyBtn: "تغيير مفتاح الوصول",
+            internActiveKeyBadge: "مفتاح X-Pro-Key مفعّل",
             interactionHeading: "مقارنة متعددة الأدوية (دواءان فأكثر)",
             interactionDesc: "افصل الأدوية بفاصلة أو + أو and، أو اختر من قائمة الاقتراحات.",
             proMedLabel: "إضافة دواء",
@@ -434,7 +437,7 @@
             checkInteractionsBtn: "مقارنة التداخلات",
             clearProMedsBtn: "مسح القائمة",
             loadingText: "جارٍ فحص القواعد وقاعدة بيانات DDInter...",
-            footerText: "© 2026 DDI checker | مساعد السلامة الدوائية",
+            footerText: "© 2027 DDI checker | مساعد السلامة الدوائية",
             step1Title: "1. هل توجد أي علامات طوارئ الآن؟",
             step1Sub: "اختر أي عرض تعاني منه. إذا لم ينطبق شيء، اضغط التالي.",
             step2Title: "2. معلومات عنك",
@@ -446,7 +449,8 @@
             step3Title: "3. الخلفية الطبية",
             step3Sub: "اختر الحالات المزمنة والحساسية والأعشاب والتاريخ الطبي السابق.",
             conditionsLabel: "الأمراض المزمنة",
-            allergiesLabel: "حساسية دوائية معروفة",
+            allergiesLabel: "هل تعاني من أي حساسية؟",
+            allergyDetailsPlaceholder: "اكتب ما تعاني منه من حساسية (مثال: البنسلين، الأسبرين، السلفا)...",
             herbsLabel: "أعشاب أو مكملات غذائية",
             pastHistoryLabel: "هل يوجد تاريخ مرضي أو جراحي سابق مهم؟",
             pastHistoryPlaceholder: "مثال: نزيف هضمي سابق، حصى الكلى، دعامة قلب...",
@@ -461,8 +465,9 @@
             medInputPlaceholder: "مثال: Panadol, Brufen, Lipitor",
             errEnterMed: "يرجى إدخال اسم الدواء أو الضغط على «لا أعرف».",
             errInvalidAge: "يرجى إدخال عمر صحيح بين 0 و 120.",
+            errAllergyDetails: "يرجى كتابة نوع الحساسية التي تعاني منها.",
             errProKey: "يرجى إدخال مفتاح X-Pro-Key صحيح.",
-            proUnlocked: "تم فتح مساحة العمل. يمكنك الآن مقارنة دواءين أو أكثر.",
+            proUnlocked: "تم التحقق من الكود. جارٍ الانتقال إلى صفحة إدخال الأدوية...",
             proNeedTwo: "أضف دواءين على الأقل لمقارنة التداخلات.",
             noPairsFound: "لا توجد تداخلات ثنائية معروفة في القواعد المحلية لهذه المجموعة.",
             verdictRedTitle: "لا تتناول الدواء الآن — تعارض مرتفع الخطورة",
@@ -490,7 +495,8 @@
             pregnant: "no",
             saveProfile: false,
             conditions: [],
-            allergies: [],
+            hasAllergies: null, // null | "yes" | "no"
+            allergyDetails: "",
             herbs: [],
             hasPastHistory: null, // null | "yes" | "no"
             pastHistoryDetails: "",
@@ -593,6 +599,8 @@
         internLoginBtn: document.getElementById("internLoginBtn"),
         internLoginMessage: document.getElementById("internLoginMessage"),
         internWorkspace: document.getElementById("internWorkspace"),
+        internActiveKeyBadge: document.getElementById("internActiveKeyBadge"),
+        changeProKeyBtn: document.getElementById("changeProKeyBtn"),
         interactionHeading: document.getElementById("interactionHeading"),
         interactionDesc: document.getElementById("interactionDesc"),
         proMedLabel: document.getElementById("proMedLabel"),
@@ -628,6 +636,23 @@
         if (!els.loadingOverlay) return;
         if (customText && els.loadingText) els.loadingText.textContent = customText;
         els.loadingOverlay.hidden = !show;
+    }
+
+    function syncInternSubView() {
+        if (!els.internLoginForm || !els.internWorkspace) return;
+        const showWorkspace = Boolean(state.proUnlocked);
+        els.internLoginForm.hidden = showWorkspace;
+        els.internWorkspace.hidden = !showWorkspace;
+
+        els.internLoginForm.classList.remove("view-entering");
+        els.internWorkspace.classList.remove("view-entering");
+        const activePanel = showWorkspace ? els.internWorkspace : els.internLoginForm;
+        void activePanel.offsetWidth;
+        activePanel.classList.add("view-entering");
+
+        if (showWorkspace && els.proMedInput) {
+            setTimeout(() => els.proMedInput.focus(), 60);
+        }
     }
 
     function applyLanguage(lang) {
@@ -691,6 +716,8 @@
             ["portalTag", "portalTag"],
             ["internCodeLabel", "internCodeLabel"],
             ["internLoginBtn", "internLoginBtn"],
+            ["changeProKeyBtn", "changeProKeyBtn"],
+            ["internActiveKeyBadge", "internActiveKeyBadge"],
             ["interactionHeading", "interactionHeading"],
             ["interactionDesc", "interactionDesc"],
             ["proMedLabel", "proMedLabel"],
@@ -740,7 +767,8 @@
             state.answers.sex = saved.sex ?? "unspecified";
             state.answers.pregnant = saved.pregnant ?? "no";
             state.answers.conditions = Array.isArray(saved.conditions) ? saved.conditions : [];
-            state.answers.allergies = Array.isArray(saved.allergies) ? saved.allergies : [];
+            state.answers.hasAllergies = saved.hasAllergies ?? null;
+            state.answers.allergyDetails = saved.allergyDetails ?? "";
             state.answers.saveProfile = true;
         } catch {
             // Ignore malformed storage
@@ -757,7 +785,8 @@
             sex: state.answers.sex,
             pregnant: state.answers.pregnant,
             conditions: state.answers.conditions,
-            allergies: state.answers.allergies
+            hasAllergies: state.answers.hasAllergies,
+            allergyDetails: state.answers.allergyDetails
         }));
     }
 
@@ -817,6 +846,8 @@
                 els.progressStepper.classList.add("view-entering");
             }
         }
+
+        if (isIntern) syncInternSubView();
 
         renderCurrentView();
 
@@ -938,9 +969,19 @@
                     <label>${escapeHtml(t("conditionsLabel"))}</label>
                     <div class="chip-grid">${renderChips(CONDITION_CHIPS, a.conditions, "cond")}</div>
                 </div>
-                <div class="form-group">
+                <div class="form-group allergy-group">
                     <label>${escapeHtml(t("allergiesLabel"))}</label>
-                    <div class="chip-grid">${renderChips(ALLERGY_CHIPS, a.allergies, "allergy")}</div>
+                    <div class="segmented-group">
+                        <button type="button" class="seg-btn ${a.hasAllergies === "yes" ? "active" : ""}" aria-pressed="${a.hasAllergies === "yes"}" data-allergy-choice="yes">
+                            ${state.lang === "ar" ? "نعم" : state.lang === "fr" ? "Oui" : "Yes"}
+                        </button>
+                        <button type="button" class="seg-btn ${a.hasAllergies === "no" ? "active" : ""}" aria-pressed="${a.hasAllergies === "no"}" data-allergy-choice="no">
+                            ${state.lang === "ar" ? "لا" : state.lang === "fr" ? "Non" : "No"}
+                        </button>
+                    </div>
+                    <div id="allergyDetailsBox" ${a.hasAllergies === "yes" ? "" : "hidden"}>
+                        <textarea id="allergyDetailsInput" placeholder="${escapeHtml(t("allergyDetailsPlaceholder"))}">${escapeHtml(a.allergyDetails)}</textarea>
+                    </div>
                 </div>
                 <div class="form-group">
                     <label>${escapeHtml(t("herbsLabel"))}</label>
@@ -1050,9 +1091,23 @@
         els.stepContainer.querySelectorAll("[data-cond]").forEach((btn) => {
             btn.addEventListener("click", () => { toggleInArray(a.conditions, btn.dataset.cond); renderWizardStep({ keepScrollPosition: true }); });
         });
-        els.stepContainer.querySelectorAll("[data-allergy]").forEach((btn) => {
-            btn.addEventListener("click", () => { toggleInArray(a.allergies, btn.dataset.allergy); renderWizardStep({ keepScrollPosition: true }); });
+
+        els.stepContainer.querySelectorAll("[data-allergy-choice]").forEach((btn) => {
+            btn.addEventListener("click", () => {
+                a.hasAllergies = btn.dataset.allergyChoice;
+                if (a.hasAllergies !== "yes") a.allergyDetails = "";
+                renderWizardStep({ keepScrollPosition: true });
+                if (a.hasAllergies === "yes") {
+                    setTimeout(() => document.getElementById("allergyDetailsInput")?.focus(), 40);
+                }
+            });
         });
+
+        const allergyDetailsInput = document.getElementById("allergyDetailsInput");
+        if (allergyDetailsInput) {
+            allergyDetailsInput.addEventListener("input", (e) => { a.allergyDetails = e.target.value; });
+        }
+
         els.stepContainer.querySelectorAll("[data-herb]").forEach((btn) => {
             btn.addEventListener("click", () => { toggleInArray(a.herbs, btn.dataset.herb); renderWizardStep({ keepScrollPosition: true }); });
         });
@@ -1062,6 +1117,9 @@
                 a.hasPastHistory = btn.dataset.history;
                 if (a.hasPastHistory !== "yes") a.pastHistoryDetails = "";
                 renderWizardStep({ keepScrollPosition: true });
+                if (a.hasPastHistory === "yes") {
+                    setTimeout(() => document.getElementById("pastHistoryInput")?.focus(), 40);
+                }
             });
         });
 
@@ -1140,6 +1198,12 @@
             }
         }
 
+        if (state.step === 2 && a.hasAllergies === "yes" && !String(a.allergyDetails || "").trim()) {
+            showWizardError(t("errAllergyDetails"));
+            document.getElementById("allergyDetailsInput")?.focus();
+            return;
+        }
+
         if (state.step === 4) {
             const hasMed = String(a.medicineName || "").trim().length > 0;
             if (!hasMed && !a.dontKnowMedicine) {
@@ -1167,12 +1231,16 @@
 
     function renderSummary() {
         const a = state.answers;
+        const allergyText = a.hasAllergies === "yes"
+            ? (state.lang === "ar" ? `نعم: ${a.allergyDetails || "—"}` : state.lang === "fr" ? `Oui : ${a.allergyDetails || "—"}` : `Yes: ${a.allergyDetails || "—"}`)
+            : (a.hasAllergies === "no" ? (state.lang === "ar" ? "لا" : state.lang === "fr" ? "Non" : "No") : "—");
+
         const rows = [
             [t("ageLabel"), a.age || "—"],
             [t("sexLabel"), a.sex],
             [t("pregnantLabel"), a.pregnant],
             [t("conditionsLabel"), a.conditions.length ? a.conditions.join(", ") : "—"],
-            [t("allergiesLabel"), a.allergies.length ? a.allergies.join(", ") : "—"],
+            [t("allergiesLabel"), allergyText],
             [t("herbsLabel"), a.herbs.length ? a.herbs.join(", ") : "—"],
             [t("pastHistoryLabel"), a.hasPastHistory === "yes" ? (a.pastHistoryDetails || "Yes") : (a.hasPastHistory || "—")],
             [t("currentMedsLabel"), a.currentMeds || "—"],
@@ -1256,6 +1324,7 @@
         const ing = state.resolvedIngredient || {};
         const generic = String(ing.generic || "").toLowerCase();
         const currentMeds = String(a.currentMeds || "").toLowerCase();
+        const allergyText = String(a.allergyDetails || "").toLowerCase();
 
         const reasons = [];
         const foods = [];
@@ -1271,9 +1340,15 @@
             reasons.push(t("verdictOrangeAction"));
         }
 
-        if (a.allergies.includes("nsaids") && (generic.includes("ibuprofen") || generic.includes("aspirin"))) {
-            promote("RED");
-            reasons.push("Matches reported NSAID / Aspirin allergy.");
+        if (a.hasAllergies === "yes" && allergyText) {
+            const mentionsNsaid = allergyText.includes("nsaid") || allergyText.includes("aspirin") || allergyText.includes("ibuprofen") || allergyText.includes("أسبرين") || allergyText.includes("إيبوبروفين");
+            if (mentionsNsaid && (generic.includes("ibuprofen") || generic.includes("aspirin"))) {
+                promote("RED");
+                reasons.push(`Matches reported allergy: ${a.allergyDetails}.`);
+            } else {
+                promote("ORANGE");
+                reasons.push(`Reported allergy noted (${a.allergyDetails}) — confirm cross-reactivity with pharmacist.`);
+            }
         }
 
         if (generic.includes("warfarin") && (currentMeds.includes("ibuprofen") || currentMeds.includes("aspirin"))) {
@@ -1386,7 +1461,7 @@
     }
 
     // =====================================================================
-    // Clinician / Intern Portal (X-Pro-Key)
+    // Clinician / Intern Portal (X-Pro-Key -> Dedicated Medicines Screen)
     // =====================================================================
     async function handleProUnlock(e) {
         e.preventDefault();
@@ -1408,13 +1483,15 @@
             state.proKey = key;
             state.proUnlocked = true;
             sessionStorage.setItem(STORAGE_KEYS.proKey, key);
-            els.internWorkspace.hidden = false;
             els.internLoginMessage.textContent = t("proUnlocked");
             els.internLoginMessage.className = "status-msg success-msg";
+            syncInternSubView();
+            window.scrollTo({ top: 0, behavior: "auto" });
         } catch {
             state.proUnlocked = false;
             els.internLoginMessage.textContent = t("errProKey");
             els.internLoginMessage.className = "status-msg";
+            syncInternSubView();
         } finally {
             setLoading(false);
         }
@@ -1538,7 +1615,8 @@
             pregnant: keepProfile && savedProfile ? state.answers.pregnant : "no",
             saveProfile: savedProfile,
             conditions: keepProfile && savedProfile ? [...state.answers.conditions] : [],
-            allergies: keepProfile && savedProfile ? [...state.answers.allergies] : [],
+            hasAllergies: keepProfile && savedProfile ? state.answers.hasAllergies : null,
+            allergyDetails: keepProfile && savedProfile ? state.answers.allergyDetails : "",
             herbs: [],
             hasPastHistory: null,
             pastHistoryDetails: "",
@@ -1564,6 +1642,13 @@
 
         els.backToPatientBtn?.addEventListener("click", () => {
             setMode(state.resolvedIngredient ? "result" : "landing");
+        });
+
+        els.changeProKeyBtn?.addEventListener("click", () => {
+            state.proUnlocked = false;
+            els.internLoginMessage.textContent = "";
+            syncInternSubView();
+            els.internCode?.focus();
         });
 
         els.prevBtn?.addEventListener("click", () => {
