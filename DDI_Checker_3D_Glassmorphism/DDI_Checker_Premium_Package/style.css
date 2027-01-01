@@ -1811,3 +1811,298 @@ input:focus, select:focus, textarea:focus {
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration:.01ms !important; transition-duration:.01ms !important; }
 }
+
+
+/* =====================================================================
+   DDI CHECKER — DARK MODE + SMOOTH PORTAL TRANSITION + CLEAR SELECTION
+   ===================================================================== */
+
+/* 1. حركات انتقال انسيابية موحدة بين الشاشات */
+@keyframes viewEnter {
+    from {
+        opacity: 0;
+        transform: translateY(14px) scale(0.992);
+    }
+    to {
+        opacity: 1;
+        transform: translateY(0) scale(1);
+    }
+}
+
+@keyframes viewExit {
+    from {
+        opacity: 1;
+        transform: translateY(0) scale(1);
+    }
+    to {
+        opacity: 0;
+        transform: translateY(-10px) scale(0.992);
+    }
+}
+
+.view-entering {
+    animation: viewEnter 0.34s cubic-bezier(0.22, 1, 0.36, 1) both;
+    will-change: opacity, transform;
+}
+
+.view-leaving {
+    animation: viewExit 0.18s cubic-bezier(0.4, 0, 1, 1) both;
+    pointer-events: none;
+    will-change: opacity, transform;
+}
+
+/* انتقال ناعم لتغيّر أبعاد الحاوية والخلفية */
+body {
+    transition: background-color 0.25s ease, color 0.25s ease;
+}
+
+body.intern-view .main-content {
+    width: min(100% - 32px, 1000px);
+    min-height: calc(100vh - 150px);
+    margin: 28px auto;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    transition: width 0.25s ease, margin 0.25s ease;
+}
+
+body.intern-view .intern-portal-card {
+    width: 100%;
+    max-width: 900px;
+    margin: 0 auto;
+}
+
+body.intern-view .app-footer {
+    margin-top: auto;
+}
+
+.past-history-group .segmented-group { margin-top: 9px; }
+#pastHistoryDetailsBox { margin-top: 12px; }
+#pastHistoryInput { width: 100%; min-height: 92px; resize: vertical; }
+
+.theme-toggle { white-space: nowrap; gap: 7px; }
+.theme-toggle-icon { font-size: 17px; line-height: 1; }
+
+/* 2. الوضع الليلي (تباين عالٍ + وضوح تام لكل الخيارات المفعّلة) */
+:root[data-theme="dark"] {
+    color-scheme: dark;
+    --canvas: #061821;
+    --surface: rgba(12, 34, 46, 0.92);
+    --surface-subtle: rgba(18, 46, 60, 0.90);
+    --text-main: #edf7fa;
+    --text-muted: #a6c4ce;
+    --border-hairline: rgba(122, 192, 206, 0.22);
+    --border-strong: rgba(122, 192, 206, 0.40);
+    --primary: #2fd1cc;
+    --primary-hover: #5ae2de;
+    --primary-soft: rgba(47, 209, 204, 0.20);
+    --primary-border: rgba(47, 209, 204, 0.65);
+
+    /* ألوان التحذير مهيأة للتباين الليلي */
+    --red-bg: rgba(127, 29, 29, 0.38);
+    --red-border: #f87171;
+    --red-text: #fee2e2;
+    --red-badge: rgba(239, 68, 68, 0.32);
+
+    --orange-bg: rgba(124, 45, 18, 0.38);
+    --orange-border: #fb923c;
+    --orange-text: #ffedd5;
+    --orange-badge: rgba(249, 115, 22, 0.32);
+
+    --white-bg: rgba(18, 43, 56, 0.92);
+    --white-border: #94a3b8;
+    --white-text: #f1f5f9;
+    --white-badge: rgba(148, 163, 184, 0.24);
+
+    --food-bg: rgba(120, 53, 15, 0.36);
+    --food-border: #fbbf24;
+    --food-text: #fef3c7;
+
+    --shadow-card: 0 18px 48px rgba(0, 0, 0, 0.34), inset 0 1px 0 rgba(255, 255, 255, 0.04);
+    --shadow-header: 0 10px 34px rgba(0, 0, 0, 0.35);
+    --shadow-result: 0 18px 48px rgba(0, 0, 0, 0.40);
+}
+
+:root[data-theme="dark"] body {
+    background:
+        linear-gradient(135deg, rgba(4, 20, 29, 0.95), rgba(7, 34, 46, 0.92)),
+        url("images/medical-3d-background.png") center top / cover fixed no-repeat,
+        #061821;
+    color: var(--text-main);
+}
+
+:root[data-theme="dark"] body::before {
+    background:
+        linear-gradient(90deg, rgba(3, 18, 27, 0.52), rgba(4, 26, 36, 0.24)),
+        radial-gradient(circle at 15% 18%, rgba(47, 209, 204, 0.14), transparent 28%),
+        radial-gradient(circle at 85% 82%, rgba(0, 177, 190, 0.10), transparent 30%);
+}
+
+:root[data-theme="dark"] .app-header {
+    background: rgba(7, 25, 34, 0.90);
+    border-color: rgba(105, 185, 197, 0.24);
+}
+
+:root[data-theme="dark"] .card,
+:root[data-theme="dark"] .hero-left,
+:root[data-theme="dark"] .hero-right,
+:root[data-theme="dark"] #progressStepper,
+:root[data-theme="dark"] #wizardSection,
+:root[data-theme="dark"] #summarySection,
+:root[data-theme="dark"] #ingredientConfirmSection,
+:root[data-theme="dark"] .intern-portal-card,
+:root[data-theme="dark"] .intern-box,
+:root[data-theme="dark"] .dashboard-panel,
+:root[data-theme="dark"] .summary-row,
+:root[data-theme="dark"] .trust-stat,
+:root[data-theme="dark"] .preview-chip,
+:root[data-theme="dark"] .autocomplete-dropdown {
+    background: var(--surface);
+    border-color: var(--border-hairline);
+    color: var(--text-main);
+}
+
+:root[data-theme="dark"] input,
+:root[data-theme="dark"] textarea,
+:root[data-theme="dark"] select {
+    color: #f0f9fb !important;
+    background: rgba(5, 22, 31, 0.90) !important;
+    border-color: var(--border-strong) !important;
+}
+
+:root[data-theme="dark"] input::placeholder,
+:root[data-theme="dark"] textarea::placeholder {
+    color: #88abb6;
+}
+
+:root[data-theme="dark"] input[type="checkbox"] {
+    accent-color: #2fd1cc;
+    width: 18px;
+    height: 18px;
+}
+
+/* أزرار الاختيار غير المفعّلة في الوضع الليلي */
+:root[data-theme="dark"] .btn-secondary,
+:root[data-theme="dark"] .seg-btn,
+:root[data-theme="dark"] .chip-btn,
+:root[data-theme="dark"] .emergency-card {
+    color: #e4f3f7;
+    background: rgba(20, 52, 66, 0.85);
+    border: 1.5px solid rgba(118, 190, 206, 0.34);
+    box-shadow: none;
+}
+
+/* حالة التمرير بالماوس */
+:root[data-theme="dark"] .seg-btn:hover,
+:root[data-theme="dark"] .chip-btn:hover {
+    background: rgba(34, 86, 102, 0.95);
+    border-color: #5eead4;
+    color: #ffffff;
+}
+
+/* حالة الاختيار المفعّلة (.active / .selected) — واضحة ومضيئة فورًا */
+:root[data-theme="dark"] .seg-btn.active,
+:root[data-theme="dark"] .chip-btn.selected,
+:root[data-theme="dark"] .seg-btn[aria-pressed="true"],
+:root[data-theme="dark"] .chip-btn[aria-pressed="true"] {
+    background: linear-gradient(135deg, #14b8a6, #0d9488) !important;
+    border-color: #99f6e4 !important;
+    color: #031f22 !important;
+    font-weight: 800;
+    box-shadow: 0 0 0 3px rgba(47, 209, 204, 0.28), 0 8px 20px rgba(20, 184, 166, 0.28);
+}
+
+/* بطاقات الطوارئ عند اختيارها في الوضع الليلي */
+:root[data-theme="dark"] .emergency-card:hover {
+    background: rgba(127, 29, 29, 0.42);
+    border-color: #fca5a5;
+}
+
+:root[data-theme="dark"] .emergency-card.selected {
+    background: linear-gradient(135deg, rgba(185, 28, 28, 0.92), rgba(153, 27, 27, 0.92)) !important;
+    border-color: #fecaca !important;
+    color: #ffffff !important;
+    font-weight: 800;
+    box-shadow: 0 0 0 3px rgba(248, 113, 113, 0.35), 0 10px 24px rgba(220, 38, 38, 0.30);
+}
+
+:root[data-theme="dark"] .selected-chip {
+    background: rgba(20, 184, 166, 0.25);
+    border-color: #5eead4;
+    color: #ccfbf1;
+}
+
+:root[data-theme="dark"] .btn-outline-primary {
+    color: #5eead4;
+    border-color: #2fd1cc;
+    background: rgba(15, 45, 56, 0.55);
+}
+
+:root[data-theme="dark"] .btn-outline-primary:hover {
+    background: rgba(47, 209, 204, 0.20);
+    color: #ffffff;
+}
+
+:root[data-theme="dark"] .step-circle {
+    background: #0d2b38;
+    border-color: rgba(122, 192, 206, 0.45);
+    color: #cbe4ea;
+}
+
+:root[data-theme="dark"] .step-node.active .step-circle {
+    background: #2fd1cc;
+    border-color: #99f6e4;
+    color: #032125;
+}
+
+:root[data-theme="dark"] .portal-tag,
+:root[data-theme="dark"] .hero-lead,
+:root[data-theme="dark"] .box-desc,
+:root[data-theme="dark"] .section-subtitle,
+:root[data-theme="dark"] .summary-key {
+    color: var(--text-muted);
+}
+:root[data-theme="dark"] .hero-title,
+:root[data-theme="dark"] .section-title,
+:root[data-theme="dark"] label {
+    color: #f0f9fb;
+}
+
+:root[data-theme="dark"] .autocomplete-item:hover {
+    background: rgba(47, 209, 204, 0.18);
+}
+
+@media (max-width: 720px) {
+    .theme-toggle { padding-inline: 10px; }
+    .theme-toggle #themeToggleText { display: none; }
+    body.intern-view .main-content {
+        width: min(100% - 20px, 1000px);
+        min-height: calc(100vh - 130px);
+        margin: 18px auto;
+    }
+}
+/* عزل صارم لصفحة المتدربين ومنع أي تداخل أو حشر أفقي */
+body.intern-view .main-content {
+    display: block !important;
+    width: min(100% - 32px, 960px) !important;
+    min-height: auto;
+    margin: 28px auto 48px !important;
+}
+
+body.intern-view .main-content > section:not(#internSection),
+body.intern-view .main-content > nav {
+    display: none !important;
+}
+
+body.intern-view #internSection {
+    display: block !important;
+    width: 100% !important;
+    max-width: 900px;
+    margin: 0 auto !important;
+    flex: none;
+}
+
+/* تأكيد إخفاء أي قسم غير نشط أثناء الانتقال */
+.view-leaving {
+    display: none !important;
+}
