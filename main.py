@@ -215,7 +215,7 @@ def resolve(name: str) -> Optional[str]:
         for canonical, entry in load_medicines().items(): 
             if wanted in (n.lower() for n in all_names(canonical, entry)): 
                 return canonical
-return None 
+        return None 
     found = lookup(name) 
     if isinstance(found, dict): 
         found = (found.get("canonical") or found.get("active_ingredient") 
@@ -316,7 +316,7 @@ def find_medicine(query: MedicineQuery):
 def check(patient: Patient): 
     language = patient.language
 
-reply = {"level": "orange", "action": CHECK_FIRST[language], "reasons": [], 
+    reply = {"level": "orange", "action": CHECK_FIRST[language], "reasons": [], 
              "symptom_duration": patient.symptom_duration, "food_drink": [], 
              "explanation": "", "medicine": patient.medicine} 
     if patient.emergency:  # never reaches Groq 
